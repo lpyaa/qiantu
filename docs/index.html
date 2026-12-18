@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>钱途 · 下载与安装 | AI 个性化财务管家</title>
+<meta name="description" content="把钱途安装在自己的电脑上。下载源码，按 Windows、macOS 或 Linux 指引启动，管理收支、预算与储蓄目标。">
+<link rel="icon" href="qiantu.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><a class="brand" href="./"><img src="qiantu.svg" alt="" width="36" height="36">钱途</a>
+<nav><a href="#install">安装指南</a><a href="#help">常见问题</a><a href="https://github.com/lpyaa/qiantu-course">GitHub ↗</a></nav></header>
+<main>
+<section class="hero">
+<div class="intro">
+<div class="label">QIANTU &nbsp; / &nbsp; AI 个性化财务管家</div>
+<h1>钱途<span>。</span></h1>
+<h2>今天记一笔，明天多一点。</h2>
+<p>记下日常收支，看看今天还能花多少。<br>设好储蓄目标，把账本留在自己的电脑上。</p>
+<div class="actions"><a class="primary" href="https://github.com/lpyaa/qiantu-course/archive/refs/heads/main.zip"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>下载源码 ZIP</a><a href="#install">查看安装步骤 ↓</a></div>
+</div></section>
+<section id="install">
+<div class="row"><div><div class="label">GET STARTED</div><h2>在电脑上安装</h2></div>
+<div class="tabs" role="group" aria-label="选择电脑系统">
+<button aria-pressed="true">Windows</button><button aria-pressed="false">macOS</button><button aria-pressed="false">Linux</button></div></div>
+<noscript>下方显示 Windows 步骤。macOS 和 Linux 用户请在解压后的目录中运行 sh start.sh，需安装 Docker Compose v2 和 OpenSSL。</noscript>
+<ol aria-live="polite">
+<li><h3>准备 Docker</h3><p id="prepare">安装并启动 Docker Desktop，选择 Linux 容器，等到引擎运行后再继续。</p><a id="docker" href="https://www.docker.com/products/docker-desktop/">获取 Docker Desktop ↗</a></li>
+<li><h3>解压并启动钱途</h3><p id="run">完整解压 ZIP，打开含有 compose.yaml 的文件夹，双击下方文件。</p><div class="command"><code id="cmd">start.cmd</code><button id="copy" hidden>复制</button></div></li>
+<li><h3>创建第一个账本</h3><p>首次构建需联网，可能要等几分钟。完成后在这台电脑上打开下方地址，选择注册。</p><a href="http://127.0.0.1:8090/" target="_blank" rel="noopener">打开 127.0.0.1:8090 ↗</a></li>
+</ol>
+</section>
+<section id="help"><div class="label">FAQ</div><h2>常见问题</h2>
+<details><summary>需要先配置 AI 吗？</summary><p>手动记账、预算和储蓄规划可以直接使用。要体验 AI 对话和辅助记账，可连接本地 Ollama 或兼容服务。外部模型可能接收相关账务内容。<a href="https://github.com/lpyaa/qiantu-course#ai">查看 AI 配置 ↗</a></p></details>
+<details><summary>打开本机地址时出现 502 或无法连接怎么办？</summary><p>确认 Docker 正在运行，等待数据库和后端完成初始化。在项目目录运行 <code>docker compose ps -a</code> 检查状态。若 8090 已被占用，在 .env 另起一行加入 <code>WEB_PORT=8091</code>，重新运行脚本后访问 <a href="http://127.0.0.1:8091/">127.0.0.1:8091</a>。</p></details>
+<details><summary>关机后如何继续使用？数据会丢吗？</summary><p>启动 Docker 后，在原目录运行 <code>docker compose start</code>。数据保存在 Docker 卷里，请保留原目录名和 .env，定期备份。不要运行 <code>docker compose down -v</code>，它会删除数据卷。</p></details>
+<details><summary>手机能直接安装这个 ZIP 吗？</summary><p>ZIP 是电脑部署用的源码包。Android 客户端需要另行编译，并配置手机可访问的 HTTPS 后端。<a href="https://github.com/lpyaa/qiantu-course#android">查看构建说明 ↗</a></p></details>
+</section>
+</main>
+<footer>钱途 · 基于 <a href="https://github.com/QingHeYang/EasyAccountsOpenSource">EasyAccounts</a> 开发 · 禁止商用<a href="https://github.com/lpyaa/qiantu-course/issues">反馈问题 ↗</a></footer>
+<script src="install.js"></script>
+</body></html>
+

@@ -1,0 +1,76 @@
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:auto;width:min(1120px,90%);color:#162653;background:#fafbff;font:16px/1.75 "Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+a{color:#314fc4;text-decoration:none;font-weight:600}
+a:hover{text-decoration:underline}
+header,nav,.brand,.actions,.primary,.row,.tabs,.command,footer{display:flex;align-items:center}
+header,.row,.command{justify-content:space-between}
+header{height:86px}
+.brand{gap:12px;font-size:23px;letter-spacing:2px;color:inherit}
+nav{gap:32px;font-size:15px}
+nav a{color:#354468}
+.hero{border-radius:32px;overflow:hidden;background:linear-gradient(90deg,#edefff 0%,#edefff 34%,#edefff 40%,transparent 64%),url(qiantu.webp) right 49%/60% auto no-repeat}
+.intro{padding:54px 6%}
+.label{font:bold 13px/1.6 "Segoe UI","Microsoft YaHei",sans-serif;letter-spacing:2px;color:#3d56bd}
+h1,h2,h3,p,ol{margin:0}
+h1{font-size:76px;line-height:1.32;margin:12px 0 2px;letter-spacing:4px}
+h1 span{color:#465fc9}
+h2{font-size:32px;line-height:1.4;letter-spacing:1px}
+p{color:#52617d;margin:14px 0}
+.actions{gap:25px;margin-top:28px;font-size:15px}
+.primary{background:#354fc4;color:white;padding:12px 22px;border-radius:13px;gap:10px;box-shadow:0 8px 20px #263ea529}
+.primary:hover{background:#213ca8;text-decoration:none}
+section[id]{padding-top:58px}
+section[id] h2{margin-top:5px;font-size:29px}
+.tabs{padding:5px;background:#eaeef9;border-radius:14px}
+button{border:0;cursor:pointer;color:#49577a;background:none;font:600 15px/1.5 "Segoe UI",sans-serif;padding:9px 21px;border-radius:10px}
+button[aria-pressed=true]{color:#304ac2;background:white;box-shadow:0 2px 6px #2032671c}
+ol{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;padding:0;list-style:none;counter-reset:step;margin-top:26px}
+li{padding:28px;border:1px solid #dfe5f5;background:white;border-radius:22px;counter-increment:step;font-size:15px;display:flex;flex-direction:column;align-items:flex-start}
+li h3{font-size:19px;display:flex;align-items:center;gap:14px}
+li h3:before{content:"0" counter(step);font:bold 15px/36px monospace;width:36px;text-align:center;background:#edf0ff;color:#354fc3;border-radius:12px}
+li p{flex:1;margin:18px 0}
+.command,li>a{min-height:40px;line-height:40px}
+.command{width:100%;background:#f1f4ff;border-radius:10px;padding:0 14px}
+code{font:600 14px/1.6 Consolas,monospace;color:#253d95;overflow-wrap:anywhere}
+#copy{font-size:13px;color:#344cbc;padding:6px}
+#help{max-width:860px;margin:auto}
+#help h2{margin-bottom:20px}
+details{border-bottom:1px solid #dfe4f2;padding:18px 0}
+summary{cursor:pointer;font-weight:600;list-style:none;display:flex;justify-content:space-between;gap:20px}
+summary:after{content:"+";color:#465fc9}
+details[open] summary:after{content:"−"}
+footer{margin-top:70px;border-top:1px solid #e1e5f0;padding:32px 0;color:#586684;font-size:14px;gap:5px;flex-wrap:wrap}
+footer a:last-child{margin-left:auto}
+@media(max-width:1000px){
+.hero{background-size:100% 100%,61% auto;background-position:center,right -70px center}
+.intro{padding:42px 4%}
+.intro p{max-width:340px}
+ol{grid-template-columns:1fr}
+li{padding:23px}
+li p{margin:12px 0}
+}
+@media(max-width:760px){
+header{height:70px}
+.brand{font-size:19px;gap:7px}
+.brand img{width:30px;height:30px}
+nav{font-size:13px;gap:16px}
+nav a:nth-child(2){display:none}
+.hero{border-radius:22px;background:linear-gradient(#edefff 0%,#edefff 290px,transparent 375px),url(qiantu.webp) center bottom/100% auto no-repeat,#edefff}
+.intro{padding:30px 6% 64vw}
+.label{font-size:11px}
+h1{font-size:48px}
+h2,section[id] h2{font-size:23px}
+.intro p{font-size:14px}
+.actions{font-size:14px;gap:15px;margin-top:19px}
+.primary{padding:10px 13px;gap:6px}
+.row{display:block}
+.tabs{margin-top:18px}
+.tabs button{flex:1;padding:9px 0}
+section[id]{padding-top:35px}
+ol{margin-top:15px}
+footer{font-size:12px;margin-top:38px}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+@media(min-width:761px) and (max-width:1000px){.hero{background-size:100% 100%,max(62%,490px) auto;background-position:center,right center}.intro h2{font-size:26px}}
