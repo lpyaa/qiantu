@@ -1,0 +1,73 @@
+<!doctype html><meta charset="utf-8"><div id="fixture"></div><output id="status">waiting</output>
+<script type="module">
+import './mock-history.js' 
+import {createPinia} from 'pinia'
+import {noticeApi} from '../src/shared/api/notice'
+noticeApi.list=async()=>({data:{code:0,data:[]}})
+import {createApp,h,nextTick} from 'vue'
+import {createRouter,createMemoryHistory} from 'vue-router'
+import {messageStore as store} from '../src/shared/services/chat/messageStore'
+import {chatService} from '../src/shared/services/chat/chatService'
+import {planningApi} from '../src/shared/stores/planning'
+import {flowApi} from '../src/shared/api/flow'
+import {budgetApi} from '../src/shared/api/budget'
+import Desktop from '../src/desktop/components/ai-plus/AIDrawer.vue'
+import Mobile from '../src/mobile/views/AI.vue'
+const root=document.querySelector('#fixture'),status=document.querySelector('#status')
+const storage=new Map([['easyaccounts.userId','ea_mock_receipt']])
+for(const key of ['localStorage','sessionStorage'])Object.defineProperty(window,key,{value:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)}})
+const ok=data=>({data:{code:0,data}})
+chatService.connect=async()=>{}
+chatService.disconnect=()=>{}
+chatService.getSavedConversationId=()=>null
+planningApi.list=async()=>ok([])
+const amounts={1742:'5.00',1743:'25.00'}
+let remaining=35,calls=0
+flowApi.getById=async id=>{
+ calls++
+ return ok({id,money:amounts[id],fdate:'2026-12-17',action:{handle:1},type:{id:3,parent:2,tname:'餐饮——午晚餐'}})
+}
+budgetApi.getSummary=async()=>ok({configured:true,cycleStart:'2026-12-01',cycleEnd:'2026-12-31',remaining,projectedRemaining:remaining,remainingDays:2,categories:[{typeId:2,typeName:'餐饮',remaining:remaining-20}]})
+budgetApi.getTrend=async({start,end})=>ok(start===end&&start==='2026-12-30'?[{date:start,spent:40-remaining}]:[])
+const wait=async(ms=25)=>{await nextTick();await new Promise(r=>setTimeout(r,ms))}
+function assert(ok,msg){if(!ok)throw Error(msg)}
+function tool(id,duplicate=false){
+ return {tool_name:'add_flow',tool_call_id:'case_'+id,tool_status:1,tool_result:JSON.stringify({success:true,flowId:id,money:amounts[id],duplicate})}
+}
+function send(id,duplicate=false){
+ const t=tool(id,duplicate)
+ store.addUserMessage(id===1742?'晚饭5元':'今天中午25')
+ store.handleWebSocketMessage({type:'tool_call',object:t})
+ store.handleWebSocketMessage({type:'tool_response',status:true,object:{...t,tool_response:t.tool_result}})
+ store.handleWebSocketMessage({type:'chunk',text:'已记账（流水编号 '+id+'）'})
+ store.handleWebSocketMessage({type:'exit'})
+}
+try{
+ for(const width of [340,1080]){
+  store.clearMessages()
+  storage.delete('ea.chat.receipt:ea_mock_receipt')
+  root.style.width=width+'px'
+  const router=createRouter({history:createMemoryHistory(),routes:[{path:'/:pathMatch(.*)*',component:{render(){}}}]})
+  await router.push('/ai')
+  const app=createApp({render:()=>h(width===340?Mobile:Desktop,{modelValue:true,fullPage:true})})
+  app.use(createPinia());app.use(router);app.mount(root)
+  calls=0;remaining=35;send(1742);await wait()
+  remaining=10;send(1743);await wait()
+  send(1743,true);await wait(8900)
+  const cards=()=>[...root.querySelectorAll('.booking')]
+  assert(cards().length===2&&calls===2,'duplicate / missing '+cards().length+' calls '+calls)
+  assert(cards()[0].textContent.includes('餐饮预算剩余 ¥15.00'),'parent')
+  assert(cards()[1].textContent.includes('餐饮预算超出 ¥10.00')&&cards()[1].textContent.includes('本期生活预算剩余 ¥10.00'),'overspend')
+  assert(cards()[0].textContent.includes('今日预算剩余 ¥15.00')&&cards()[1].textContent.includes('今日预算超出 ¥10.00'),'daily budget')
+  assert(cards()[0].querySelector('a').getAttribute('href')===(width===340?'/budget':'/board'),'route')
+  assert(cards().every(el=>el.scrollWidth<=el.clientWidth+1),'overflow')
+  store.loadHTTPMessages([1743,1742].map(id=>({role:'tool',message_id:String(id),tool:tool(id)})))
+  await wait(200)
+  assert(cards()[0].textContent.includes('¥15.00')&&calls===2,'reload '+cards()[0].textContent)
+  await cards()[0].querySelector('button').click();await wait()
+  assert(cards()[0].textContent.includes('查询时预算')&&calls===3,'refresh')
+  app.unmount()
+ }
+ status.textContent='PASS 340 1080'
+}catch(e){status.textContent='Error: '+e.message+' '+e.stack}
+</script>

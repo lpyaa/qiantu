@@ -1,0 +1,82 @@
+<!doctype html><meta charset="utf-8"><div id="fixture"></div><output id="status">waiting</output>
+<script type="module">
+import './mock-history.js' 
+import {createApp,h,nextTick} from 'vue'
+import {createRouter,createMemoryHistory} from 'vue-router'
+import {planningApi,months,goals,savedIn,archives} from '../src/shared/stores/planning'
+import {flowApi} from '../src/shared/api/flow'
+import {budgetApi} from '../src/shared/api/budget'
+import {typeApi} from '../src/shared/api/type'
+import {scan,month} from '../src/shared/stores/pulse'
+import {shift} from '../src/shared/utils/audit'
+import {setAuto} from '../src/shared/services/monthReview'
+import Deposit from '../src/shared/components/DepositForm.vue'
+import Adjust from '../src/shared/components/AdjustMonth.vue'
+import Reply from '../src/shared/components/ReplyActions.vue'
+import Focus from '../src/shared/components/CategoryFocus.vue'
+import Review from '../src/shared/components/ReviewReport.vue'
+const root=document.getElementById('fixture'),status=document.getElementById('status')
+const mock=new Map([['token','mock'],['easyaccounts.userId','ea_loop']])
+Object.defineProperty(window,'localStorage',{value:{getItem:k=>mock.get(k)||null,setItem:(k,v)=>mock.set(k,v)}})
+const m=month.value,last=shift(m,-1),ok=data=>({data:{code:0,data}})
+let docs,calls=0,categorySave,aiText=''
+planningApi.list=async()=>ok(structuredClone(docs))
+planningApi.save=async(name,body)=>{
+ if(name==='deposit'){
+  docs[0].version++
+  for(const g of docs[0].value)g.current+=body.allocations[g.id]/100
+  docs[1].value.confirmed+=Object.values(body.allocations).reduce((s,v)=>s+v,0);docs[1].version++
+ }else if(name==='month'){docs[1].value=body;docs[1].version++}
+ else if(name==='report')docs.push({key:'report:'+body.month,version:1,value:{...body,created:new Date().toISOString()}})
+ return ok(body.version+1)
+}
+flowApi.getMonthList=async(h,o,k)=>ok({flows:[{id:5,money:'100',fdate:k+'-01',tname:'餐饮/早餐',handle:1,note:'隐私备注'},{id:6,money:'40',fdate:k+'-01',tname:'交通',handle:1}]})
+budgetApi.getPlans=async()=>ok([{id:2,dueDate:m+'-05',amount:50}])
+budgetApi.getHistory=async()=>ok([])
+budgetApi.getSummary=async()=>ok({configured:true,budget:4000,cycleStart:m+'-01',cycleEnd:m+'-28',categories:[]})
+typeApi.getAll=async()=>ok([{action:{handle:1},id:1,tname:'餐饮'}])
+budgetApi.getCategories=async()=>ok([{typeId:1,amount:'500'},{typeId:2,amount:'200'}])
+budgetApi.updateCategories=async list=>{categorySave=list;return ok(list)}
+window.fetch=async(url,params)=>{
+ calls++;aiText=params.body
+ return new Response('data: {"type":"delta","text":"模拟复盘"}\n\ndata: {"type":"done"}\n\n',{headers:{'Content-Type':'text/event-stream'}})
+}
+const wait=async()=>{await nextTick();await new Promise(r=>setTimeout(r,45))}
+const check=(ok,msg)=>{if(!ok)throw Error(msg)}
+function set(el,v){el.value=v;el.dispatchEvent(new Event('input'))}
+async function click(text){
+ const b=[...root.querySelectorAll('button,a')].find(b=>b.innerText.includes(text));check(b,'missing '+text);b.click();await wait()
+}
+try{
+for(const width of [340,1080]){
+ calls=0;categorySave=null
+ docs=[{key:'goals',version:1,value:[{name:'旅行',id:'a',current:100,target:3000,deadline:'2028-06-30'},{name:'学习',id:'b',current:0,target:2000,deadline:'2028-06-30'}]},
+ {key:m,version:1,value:{month:m,income:800000,saving:300000,confirmed:0,floor:50000,budget:400000,categories:{餐饮:180000,交通:220000},advice:''}}]
+ const router=createRouter({history:createMemoryHistory(),routes:[{path:'/:pathMatch(.*)*',component:{render(){}}}]})
+ await router.push('/ai')
+ root.style.width=width+'px'
+ setAuto(true)
+ await scan();await wait();await scan();await wait()
+ check(calls===1&&archives.value[0]?.month===last&&!aiText.includes('隐私备注'),'auto '+calls)
+ const app=createApp({render:()=>h('div',[h(Deposit),h(Adjust),h(Review),h(Reply,{text:'支出上升',question:'上个月餐饮为什么这么高'}),router.currentRoute.value.path==='/category-focus'?h(Focus,{mobile:width===340}):null])})
+ app.use(router);app.mount(root);await wait()
+ await click('新增存入')
+ const fields=root.querySelectorAll('.deposits input');set(fields[0],'800');set(fields[1],'500')
+ await click('确认存入')
+ check(savedIn(m)===130000&&goals.value[0].current===900,'deposit')
+ await click('重新规划本月')
+ const inputs=root.querySelectorAll('.adjust input');set(inputs[1],'3000');await wait()
+ await click('确认采纳本月调整')
+ check(months.value[0].budget===300000&&months.value[0].confirmed===130000,'adjust')
+ await click('查看复盘');check(root.textContent.includes('模拟复盘'),'report')
+ await click('餐饮流水')
+ check(router.currentRoute.value.query.month===last&&root.querySelectorAll('.bill').length===1,'filter')
+ await click('餐饮预算')
+ set(root.querySelector('.focus input'),'600');await wait();await click('预览调整');check(!categorySave,'premature')
+ await click('确认修改');check(categorySave.some(c=>c.typeId===1&&c.amount==='600.00')&&categorySave.some(c=>c.typeId===2),'category save')
+ check(root.scrollWidth<=width+2,'overflow '+root.scrollWidth)
+ app.unmount()
+}
+status.textContent='PASS 340 1080'
+}catch(e){status.textContent='Error: '+e.message+' '+e.stack}
+</script>

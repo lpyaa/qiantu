@@ -1,0 +1,16 @@
+databaseChangeLog:
+  - changeSet:
+      id: account-profile-1
+      author: easyaccounts
+      changes:
+        - sql:
+            dbms: mysql
+            sql: |
+              CREATE TABLE account_profile (
+                account_key VARCHAR(64) PRIMARY KEY,
+                member_id VARCHAR(64) UNIQUE NOT NULL,
+                nickname VARCHAR(24) NOT NULL,
+                avatar MEDIUMTEXT NOT NULL,
+                bio VARCHAR(100) NOT NULL,
+                goal VARCHAR(80) NOT NULL
+              ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

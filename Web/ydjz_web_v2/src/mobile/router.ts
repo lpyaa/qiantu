@@ -1,0 +1,314 @@
+import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
+import { useRouteHistoryStore } from '@shared/stores/routeHistory'
+
+const routes: RouteRecordRaw[] = [
+  {
+    path: '/',
+    component: () => import('./layouts/HomeLayout.vue'),
+    children: [
+      {
+        path: '',
+        redirect: '/ai',
+      },
+      {
+        path: 'ai',
+        name: 'AI',
+        component: () => import('./views/AI.vue'),
+        meta: { title: 'AI 财务管家' },
+      },
+      {
+        path: 'flow-import',
+        name: 'FlowImport',
+        component: () => import('./views/FlowImport.vue'),
+        meta: { title: '账单导入' },
+      },
+      {
+        path: 'board',
+        name: 'Board',
+        component: () => import('./views/Board.vue'),
+        meta: { title: '总览' },
+      },
+      {
+        path: 'category-focus',
+        name: 'CategoryFocus',
+        component: () => import('../shared/components/CategoryFocus.vue'),
+        props: {mobile: true},
+        meta: {title:'分类明细'},
+      },
+      {
+        path: 'flow',
+        name: 'Flow',
+        component: () => import('./views/Flow.vue'),
+        meta: { title: '明细' },
+      },
+      {
+        path: 'analysis',
+        name: 'Analysis',
+        component: () => import('./views/Analysis.vue'),
+        meta: { title: '统计' },
+      },
+      {
+        path: 'setting',
+        name: 'Setting',
+        component: () => import('./views/Setting.vue'),
+        meta: { title: '设置' },
+      },
+      {
+        path: 'finance-learning',
+        name: 'FinanceLearning',
+        component: () => import('@shared/components/finance/FinanceLearning.vue'),
+        meta: { title: '理财学堂' },
+      },
+      {
+        path: 'finance-learning/read/:externalId',
+        name: 'FinanceArticleReader',
+        component: () => import('@shared/components/finance/FinanceLearning.vue'),
+        meta: { title: '文章阅读' },
+      },
+      {
+        path: 'finance-learning/article/:articleId',
+        name: 'FinanceLesson',
+        component: () => import('@shared/components/finance/FinanceLearning.vue'),
+        meta: { title: '理财知识' },
+      },
+      {
+        path: 'decision-square',
+        name: 'DecisionSquare',
+        component: () => import('@shared/components/decision/DecisionSquare.vue'),
+        meta: { title: '决策广场' },
+      },
+    ],
+  },
+  {
+    path: '/auth',
+    name: 'Auth',
+    component: () => import('./views/Auth.vue'),
+    meta: { title: '登录' },
+  },
+  // 设置子页面
+  {
+    path: '/setting/action',
+    name: 'SettingAction',
+    component: () => import('./views/setting/Action.vue'),
+    meta: { title: '收支管理' },
+  },
+  {
+    path: '/setting/action/add',
+    name: 'SettingActionAdd',
+    component: () => import('./views/setting/ActionAdd.vue'),
+    meta: { title: '添加收支' },
+  },
+  {
+    path: '/setting/action/edit/:id',
+    name: 'SettingActionEdit',
+    component: () => import('./views/setting/ActionAdd.vue'),
+    meta: { title: '编辑收支' },
+  },
+  {
+    path: '/setting/account',
+    name: 'SettingAccount',
+    component: () => import('./views/setting/Account.vue'),
+    meta: { title: '账户管理' },
+  },
+  {
+    path: '/setting/account/add',
+    name: 'SettingAccountAdd',
+    component: () => import('./views/setting/AccountAdd.vue'),
+    meta: { title: '添加账户' },
+  },
+  {
+    path: '/setting/account/edit/:id',
+    name: 'SettingAccountEdit',
+    component: () => import('./views/setting/AccountAdd.vue'),
+    meta: { title: '编辑账户' },
+  },
+  // 分类管理
+  {
+    path: '/setting/type',
+    name: 'SettingType',
+    component: () => import('./views/setting/Type.vue'),
+    meta: { title: '分类管理' },
+  },
+  {
+    path: '/setting/type/add',
+    name: 'SettingTypeAdd',
+    component: () => import('./views/setting/TypeAdd.vue'),
+    meta: { title: '添加分类' },
+  },
+  {
+    path: '/setting/type/edit/:id',
+    name: 'SettingTypeEdit',
+    component: () => import('./views/setting/TypeAdd.vue'),
+    meta: { title: '编辑分类' },
+  },
+  {
+    path: '/setting/type/archive',
+    name: 'SettingTypeArchive',
+    component: () => import('./views/setting/TypeArchive.vue'),
+    meta: { title: '管理归档' },
+  },
+  // 快记模板
+  {
+    path: '/setting/template',
+    name: 'SettingTemplate',
+    component: () => import('./views/setting/template/Template.vue'),
+    meta: { title: '快记模板' },
+  },
+  {
+    path: '/setting/template/add',
+    name: 'SettingTemplateAdd',
+    component: () => import('./views/setting/template/TemplateAdd.vue'),
+    meta: { title: '添加模板' },
+  },
+  {
+    path: '/setting/template/edit/:id',
+    name: 'SettingTemplateEdit',
+    component: () => import('./views/setting/template/TemplateAdd.vue'),
+    meta: { title: '编辑模板' },
+  },
+  {
+    path: '/setting/template/tag',
+    name: 'SettingTemplateTag',
+    component: () => import('./views/setting/template/TemplateTag.vue'),
+    meta: { title: '标签管理' },
+  },
+  // AI 设置
+  {
+    path: '/setting/ai',
+    name: 'SettingAi',
+    component: () => import('./views/setting/AiSettings.vue'),
+    meta: { title: 'AI+ 设置' },
+  },
+  // 定时记账
+  {
+    path: '/setting/scheduled-flow',
+    name: 'SettingScheduledFlow',
+    component: () => import('./views/setting/ScheduledFlow.vue'),
+    meta: { title: '定时记账' },
+  },
+  {
+    path: '/setting/scheduled-flow/add',
+    name: 'SettingScheduledFlowAdd',
+    component: () => import('./views/setting/ScheduledFlowAdd.vue'),
+    meta: { title: '新建规则' },
+  },
+  {
+    path: '/setting/scheduled-flow/edit/:id',
+    name: 'SettingScheduledFlowEdit',
+    component: () => import('./views/setting/ScheduledFlowAdd.vue'),
+    meta: { title: '编辑规则' },
+  },
+  {
+    path: '/setting/scheduled-flow/logs',
+    name: 'SettingScheduledFlowLogs',
+    component: () => import('./views/setting/ScheduledFlowLogs.vue'),
+    meta: { title: '执行记录' },
+  },
+  // 系统设置（主页 + 5 个子域）
+  {
+    path: '/setting/system',
+    name: 'SettingSystem',
+    component: () => import('./views/setting/SystemSettings.vue'),
+    meta: { title: '系统设置' },
+  },
+  {
+    path: '/setting/system/auth',
+    name: 'SettingSystemAuth',
+    component: () => import('./views/setting/system/AuthSettings.vue'),
+    meta: { title: '鉴权设置' },
+  },
+  {
+    path: '/setting/system/mail',
+    name: 'SettingSystemMail',
+    component: () => import('./views/setting/system/MailSettings.vue'),
+    meta: { title: '邮件设置' },
+  },
+  {
+    path: '/setting/system/reminder',
+    name: 'SettingSystemReminder',
+    component: () => import('./views/setting/system/ReminderSettings.vue'),
+    meta: { title: '提醒设置' },
+  },
+  {
+    path: '/setting/system/backup',
+    name: 'SettingSystemBackup',
+    component: () => import('./views/setting/system/BackupSettings.vue'),
+    meta: { title: '备份设置' },
+  },
+  {
+    path: '/setting/system/auto-excel',
+    name: 'SettingSystemAutoExcel',
+    component: () => import('./views/setting/system/AutoExcelSettings.vue'),
+    meta: { title: '月度报表' },
+  },
+  // 流水记账
+  {
+    path: '/flow/add',
+    name: 'FlowAdd',
+    component: () => import('./views/flow/FlowAdd.vue'),
+    meta: { title: '新增账单' },
+  },
+  {
+    path: '/budget',
+    name: 'Budget',
+    component: () => import('./views/Budget.vue'),
+    meta: { keepAlive: false },
+  },
+  {
+    path: '/financial-health',
+    name: 'FinancialHealth',
+    component: () => import('./views/FinancialHealth.vue'),
+    meta: { title: '财务健康', keepAlive: false },
+  },
+  {
+    path: '/planner',
+    name: 'Planner',
+    component: () => import('./views/Planner.vue'),
+    meta: { title: '财务规划中心', keepAlive: false },
+  },
+  {
+    path: '/flow/edit/:id',
+    name: 'FlowEdit',
+    component: () => import('./views/flow/FlowAdd.vue'),
+    meta: { title: '修改账单' },
+  },
+  // 筛选
+  {
+    path: '/screen',
+    name: 'Screen',
+    component: () => import('./views/Screen.vue'),
+    meta: { title: '筛选' },
+  },
+  // 统计分析
+  {
+    path: '/analysis/type',
+    name: 'AnalysisType',
+    component: () => import('./views/analysis/AnalysisType.vue'),
+    meta: { title: '分类统计' },
+  },
+  // 通知中心（顶层入口：Board 铃铛 + Setting 「消息通知」cell）
+  {
+    path: '/notifications',
+    name: 'Notifications',
+    component: () => import('./views/NotificationCenter.vue'),
+    meta: { title: '消息通知' },
+  },
+]
+
+const router = createRouter({
+  history: createWebHistory(window.location.pathname.startsWith('/m') ? '/m/' : '/'),
+  routes,
+})
+
+// 路由后置守卫：记录路由历史
+router.afterEach((to) => {
+  // 延迟获取 store，确保 pinia 已初始化
+  try {
+    const routeHistory = useRouteHistoryStore()
+    routeHistory.push(to)
+  } catch {
+    // pinia 未初始化时忽略
+  }
+})
+
+export default router

@@ -1,0 +1,196 @@
+databaseChangeLog:
+  - changeSet:
+      id: 3.0.0-budget-period-snapshot
+      author: codex
+      changes:
+        - createTable:
+            tableName: budget_period_snapshot
+            remarks: "预算周期快照，历史周期不随当前配置变化"
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: cycle_start
+                  type: DATE
+                  constraints:
+                    nullable: false
+              - column:
+                  name: cycle_end
+                  type: DATE
+                  constraints:
+                    nullable: false
+              - column:
+                  name: budget_amount
+                  type: DECIMAL(18,2)
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: configured
+                  type: BOOLEAN
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+              - column:
+                  name: start_day
+                  type: INT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: DATETIME
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: DATETIME
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: budget_period_snapshot
+            columnNames: cycle_start, cycle_end
+            constraintName: uk_budget_period_range
+
+  - changeSet:
+      id: 3.0.0-budget-category-config
+      author: codex
+      changes:
+        - createTable:
+            tableName: budget_category_config
+            remarks: "当前分类预算配置"
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: type_id
+                  type: INT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: amount
+                  type: DECIMAL(18,2)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: DATETIME
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: budget_category_config
+            columnNames: type_id
+            constraintName: uk_budget_category_type
+        - addForeignKeyConstraint:
+            baseTableName: budget_category_config
+            baseColumnNames: type_id
+            referencedTableName: type
+            referencedColumnNames: id
+            constraintName: fk_budget_category_type
+            onDelete: CASCADE
+
+  - changeSet:
+      id: 3.0.0-budget-period-category-snapshot
+      author: codex
+      changes:
+        - createTable:
+            tableName: budget_period_category
+            remarks: "周期内分类预算快照"
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: period_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: type_id
+                  type: INT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: amount
+                  type: DECIMAL(18,2)
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: budget_period_category
+            columnNames: period_id, type_id
+            constraintName: uk_budget_period_category
+        - addForeignKeyConstraint:
+            baseTableName: budget_period_category
+            baseColumnNames: period_id
+            referencedTableName: budget_period_snapshot
+            referencedColumnNames: id
+            constraintName: fk_budget_period_category_period
+            onDelete: CASCADE
+        - addForeignKeyConstraint:
+            baseTableName: budget_period_category
+            baseColumnNames: type_id
+            referencedTableName: type
+            referencedColumnNames: id
+            constraintName: fk_budget_period_category_type
+            onDelete: CASCADE
+
+  - changeSet:
+      id: 3.0.0-budget-planned-expense
+      author: codex
+      changes:
+        - createTable:
+            tableName: budget_planned_expense
+            remarks: "预算周期内用户明确录入的计划支出"
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: name
+                  type: VARCHAR(80)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: amount
+                  type: DECIMAL(18,2)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: due_date
+                  type: DATE
+                  constraints:
+                    nullable: false
+              - column:
+                  name: completed
+                  type: BOOLEAN
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: DATETIME
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: budget_planned_expense
+            indexName: idx_budget_plan_due_date
+            columns:
+              - column:
+                  name: due_date

@@ -1,0 +1,183 @@
+/**
+ * 主题变量定义
+ * 业务语义色 - 亮色/暗色模式
+ */
+
+:root {
+  /* ========== 简洁卡通色系基础 ========== */
+  --theme-primary: #6f8cff;
+  --theme-primary-soft: #edf0ff;
+  --theme-primary-text: color-mix(in srgb, var(--theme-primary) 65%, var(--color-text-primary));
+  --theme-brand: linear-gradient(135deg, var(--theme-primary), #8564dc);
+  --theme-surface: linear-gradient(115deg, var(--theme-primary-soft), var(--color-bg-card));
+  --theme-mint: #58c9a5;
+  --theme-coral: #ff7d83;
+  --theme-sun: #ffc857;
+  --theme-lavender: #b49aff;
+  --theme-radius-sm: 10px;
+  --theme-radius-md: 14px;
+  --theme-radius-lg: 20px;
+  --theme-shadow: 0 8px 24px rgba(87, 75, 130, 0.08);
+
+  /* ========== 语义色 - 亮色模式 ========== */
+
+  /* 收入 - 绿色 */
+  --color-income: #3fbd93;
+  --color-income-bg: rgba(88, 201, 165, 0.14);
+
+  /* 支出 - 红色 */
+  --color-expense: #f06f78;
+  --color-expense-bg: rgba(255, 125, 131, 0.14);
+
+  /* 转账 - 蓝色（主色调） */
+  --color-transfer: #6f8cff;
+  --color-transfer-bg: rgba(111, 140, 255, 0.13);
+
+  /* 备注 - 金色 */
+  --color-note: #e8a92f;
+  --color-note-secondary: #8f8790;
+
+  /* 文字色 */
+  --color-text-primary: #353342;
+  --color-text-secondary: #686477;
+  --color-text-tertiary: #9994a7;
+  --color-text-placeholder: #bcb8c7;
+
+  /* 背景色 */
+  --color-bg-page: #ffffff;
+  --color-bg-card: #FFFFFF;
+  --color-bg-container: color-mix(in srgb, var(--theme-primary-soft) 36%, var(--color-bg-card));
+  --color-bg-elevated: #FFFFFF;
+
+  /* 边框色 */
+  --color-border: color-mix(in srgb, var(--theme-primary) 23%, var(--color-bg-card));
+  --color-border-light: var(--theme-primary-soft);
+
+  /* 金额显示 */
+  --color-amount-positive: var(--color-income);
+  --color-amount-negative: var(--color-expense);
+  --color-amount-neutral: var(--color-transfer);
+}
+
+/* ========== 暗色模式 ========== */
+html.dark,
+html.van-theme-dark {
+  --theme-primary: #9aaeff;
+  --theme-primary-soft: #2c3152;
+  --theme-primary-text: color-mix(in srgb, var(--theme-primary) 65%, var(--color-text-primary));
+  --theme-mint: #71d8b7;
+  --theme-coral: #ff9aa0;
+  --theme-sun: #ffd978;
+  --theme-lavender: #c8b6ff;
+  --theme-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+  /* 语义色 - 降低饱和度 */
+
+  /* 收入 - 柔和绿 */
+  --color-income: #71d8b7;
+  --color-income-bg: rgba(113, 216, 183, 0.16);
+
+  /* 支出 - 柔和红 */
+  --color-expense: #ff9aa0;
+  --color-expense-bg: rgba(255, 154, 160, 0.16);
+
+  /* 转账 - 柔和蓝 */
+  --color-transfer: #9aaeff;
+  --color-transfer-bg: rgba(154, 174, 255, 0.16);
+
+  /* 备注 - 柔和金 */
+  --color-note: #ffd978;
+  --color-note-secondary: #aaa5b4;
+
+  /* 文字色 */
+  --color-text-primary: #f4f0f5;
+  --color-text-secondary: #c2bdc9;
+  --color-text-tertiary: #8e8997;
+  --color-text-placeholder: #6e6977;
+
+  /* 背景色 */
+  --color-bg-page: #171722;
+  --color-bg-card: #232331;
+  --color-bg-container: #1d1d2a;
+  --color-bg-elevated: #2b2b3a;
+
+  /* 边框色 */
+  --color-border: #3b3a4b;
+  --color-border-light: #302f3e;
+
+  /* 金额显示 */
+  --color-amount-positive: var(--color-income);
+  --color-amount-negative: var(--color-expense);
+  --color-amount-neutral: var(--color-transfer);
+}
+
+/* ========== 工具类 ========== */
+
+/* 金额颜色 */
+.amount-income { color: var(--color-income); }
+.amount-expense { color: var(--color-expense); }
+.amount-transfer { color: var(--color-transfer); }
+
+/* 背景色 */
+.bg-income { background-color: var(--color-income-bg); }
+.bg-expense { background-color: var(--color-expense-bg); }
+.bg-transfer { background-color: var(--color-transfer-bg); }
+
+/* 文字色 */
+.text-primary { color: var(--color-text-primary); }
+.text-secondary { color: var(--color-text-secondary); }
+.text-tertiary { color: var(--color-text-tertiary); }
+
+/* ========== 跨桌面端 / 移动端的轻量组件皮肤 ========== */
+body {
+  color: var(--color-text-primary);
+  background: var(--color-bg-page);
+  font-family: "Nunito", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+}
+
+.el-button,
+.van-button {
+  border-radius: var(--theme-radius-sm);
+  font-weight: 600;
+}
+
+.el-button--primary,
+.van-button--primary {
+  --el-button-bg-color: var(--theme-primary);
+  --el-button-border-color: var(--theme-primary);
+  --el-button-hover-bg-color: var(--theme-primary);
+  --el-button-hover-border-color: var(--theme-primary);
+  background: var(--theme-primary);
+  border-color: var(--theme-primary);
+}
+
+.el-card,
+.el-dialog,
+.el-drawer,
+.van-cell-group,
+.van-popup {
+  border-radius: var(--theme-radius-lg);
+  box-shadow: var(--theme-shadow);
+}
+
+.el-input__wrapper,
+.el-textarea__inner,
+.el-select__wrapper,
+.el-date-editor.el-input__wrapper {
+  border-radius: var(--theme-radius-sm);
+  box-shadow: 0 0 0 1px var(--color-border) inset;
+}
+
+.el-input__wrapper.is-focus,
+.el-select__wrapper.is-focused,
+.el-date-editor.el-input__wrapper:focus-within {
+  box-shadow: 0 0 0 2px var(--theme-primary-soft) inset;
+}
+
+.van-cell {
+  color: var(--color-text-primary);
+}
+
+.van-cell:active,
+.van-button--default:active {
+  background: var(--theme-primary-soft);
+}

@@ -1,0 +1,63 @@
+<!doctype html><meta charset="utf-8"><div id="fixture"></div><output id="status">waiting</output>
+<script type="module">
+import {createApp,h,nextTick} from 'vue'
+import GoalImpact from '../src/shared/components/GoalImpact.vue'
+import {goals} from '../src/shared/stores/planning'
+import * as desktop from '../src/shared/stores/accountHistory.ts?desktop'
+import * as mobile from '../src/shared/stores/accountHistory.ts?mobile'
+const status=document.querySelector('#status'),root=document.querySelector('#fixture')
+const check=(v,k)=>{if(!v)throw Error(k)}
+const storage=new Map([['token','mock'],['easyaccounts.userId','ea_first']])
+Object.defineProperty(window,'localStorage',{value:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)}})
+const ok=data=>({data:{code:0,data:JSON.parse(JSON.stringify(data))}})
+let state={seen:[],hidden:[],alerts:[],health:[],auto:true,hours:24},receipts=[],offline=false
+for(const d of [desktop,mobile]){
+ d.resetHistory()
+ d.historyApi.sync=async p=>{
+  if(offline)throw Error()
+  if(!p.seed){
+    if(p.hours!=null)state.hours=p.hours
+    if(p.auto!=null)state.auto=p.auto
+    if(p.seen)state.seen=p.seen
+    if(p.hide)state.hidden=p.hide
+    if(p.restore)state.hidden=state.hidden.filter(x=>!p.restore.includes(x))
+  }
+  return ok({state})
+ }
+ d.historyApi.save=async item=>{if(offline)throw Error();receipts.push(item);return ok(item)}
+ d.historyApi.get=async()=>ok(receipts)
+}
+try{
+ await desktop.syncHistory({seen:['a'],auto:false,hours:168})
+ await mobile.syncHistory()
+ check(!mobile.autoEnabled.value&&mobile.settings.value.hours===168&&mobile.settings.value.seen.includes('a'),'sync')
+ offline=true
+ await mobile.syncHistory({hide:['a']})
+ await mobile.archiveReceipt(12,['今日预算剩余 ¥25'])
+ check(mobile.historyError.value&&mobile.snapshotError.value,'offline')
+ offline=false
+ await mobile.syncHistory();await mobile.retrySnapshots()
+ await desktop.syncHistory();await desktop.fetchSnapshots()
+ check(desktop.settings.value.hidden.includes('a')&&desktop.snapshots.value[0].id===12,'retry')
+ await desktop.syncHistory({restore:['a']});await mobile.syncHistory()
+ check(!mobile.settings.value.hidden.length,'restore')
+ storage.set('easyaccounts.userId','ea_second');desktop.resetHistory()
+ check(!desktop.snapshots.value.length&&!desktop.settings.value.seen.length,'account switch')
+ goals.value=[{id:'g',name:'旅行',target:10000,current:3000,deadline:'2027-07-17'}]
+ for(const width of [340,1080]){
+ root.style.width=width+'px'
+ const app=createApp({render:()=>h(GoalImpact,{options:[{label:'原价',cost:300000},{label:'半价',cost:150000},{label:'不买',cost:0}]})})
+ app.mount(root);await nextTick()
+ const change=(el,value,event)=>{el.value=value;el.dispatchEvent(new Event(event))}
+ const source=root.querySelectorAll('select')[1]
+ change(root.querySelector('input'),'1000','input');change(source,'all','change');await nextTick()
+ check(root.innerText.includes('推迟 3 个月')&&root.innerText.includes('推迟 2 个月'),'draw')
+ change(source,'reduce','change');await nextTick()
+ change(root.querySelector('input'),'1000','input');await nextTick()
+ check(root.innerText.includes('推迟 1 个月')&&goals.value[0].current===3000,'reduce')
+ check(root.scrollWidth<=width+2,'overflow')
+ app.unmount()
+ }
+ status.textContent='PASS 340 1080'
+}catch(e){status.textContent='Error: '+e.message+' '+e.stack}
+</script>

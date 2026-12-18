@@ -1,0 +1,330 @@
+<!doctype html><meta charset="utf-8"><div id="fixture"></div><output id="status">waiting</output>
+<script type="module">
+import {createApp,nextTick} from 'vue'
+import {planningApi} from '../src/shared/stores/planning'
+planningApi.list=async()=>{
+ const data=JSON.parse(localStorage.getItem('mockGoals:'+localStorage.getItem('easyaccounts.userId'))||'[]')
+ return {data:{code:0,data:[{key:'goals',version:1,value:data}]}}
+}
+planningApi.save=async(name,body)=>{
+ if(name==='goals')localStorage.setItem('mockGoals:'+localStorage.getItem('easyaccounts.userId'),JSON.stringify(body.goals))
+ return {data:{code:0,data:body.version+1}}
+}
+import Planner from '../src/mobile/views/Planner.vue'
+import {createRouter,createMemoryHistory} from 'vue-router'
+import Coach from '../src/shared/components/ManagerTools.vue'
+import {budgetApi} from '../src/shared/api/budget'
+import {getAiRequest} from '../src/shared/api/ai-request'
+import {financeLearningApi} from '../src/shared/api/financeLearning'
+import {homeApi} from '../src/shared/api/home'
+import {typeApi} from '../src/shared/api/type'
+import {flowApi} from '../src/shared/api/flow'
+const status=document.querySelector('#status')
+const mockStore=new Map()
+Object.defineProperty(window,'localStorage',{value:{
+ getItem:key=>mockStore.get(key)??null,setItem:(key,value)=>mockStore.set(key,value),removeItem:key=>mockStore.delete(key)
+}})
+localStorage.setItem('easyaccounts.userId','ea_test1')
+try{
+for(const width of [340,1080]){
+const root=document.querySelector('#fixture')
+root.style.width=width+'px'
+let n=0, writes=[], plans=[]
+const ok=data=>({data:{code:0,data}})
+homeApi.getHomeInfoByYear=async()=>ok({accounts:[
+ {id:1,accountName:'现金',accountAsset:'8100',exemptAsset:'100',accountType:0},
+ {id:2,accountName:'基金',accountAsset:'500',accountType:0},
+ {id:3,accountName:'借款',accountAsset:'3000',accountType:1}
+]})
+budgetApi.getConfig=async()=>ok({amount:2600,configured:true,categoryIndependent:false,startDay:1})
+let categoryWrites=[], categoryList=[{typeId:1,typeName:'餐饮',amount:'1500'},{typeId:4,typeName:'医疗',amount:'100'}]
+typeApi.getAll=async()=>ok(['餐饮','交通','购物','医疗'].map((tname,i)=>({id:i+1,tname,action:{handle:1}})))
+budgetApi.getCategories=async()=>ok(categoryList.map(c=>({...c})))
+budgetApi.updateCategories=async rows=>{categoryWrites.push(rows);categoryList=rows;return ok(rows)}
+budgetApi.getInsights=async()=>ok({cycleStart:currentMonth+'-01',cycleEnd:currentMonth+'-'+new Date(today.getFullYear(),today.getMonth()+1,0).getDate(),spent:1000,forecast:1900})
+budgetApi.updateConfig=async config=>{writes.push(config);return ok(config)}
+budgetApi.getPlans=async()=>ok(plans)
+budgetApi.savePlan=async plan=>{plans.push(plan);return ok(plan)}
+const tick=()=>new Promise(resolve=>setTimeout(resolve,40))
+const today=new Date()
+const currentMonth=today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0')
+flowApi.getMonthList=async(_,__,month)=>month===currentMonth?ok({flows:[{fdate:month+'-01',handle:0,money:'8000'},{fdate:month+'-01',handle:1,money:'1000'}]}):({data:{code:0,data:{flows:[{handle:0,money:n%3===0?'116':'3842'},{handle:1,money:String(1600+100*(n++%3)),tname:'餐饮'},{handle:1,money:'400',tname:'交通'},{handle:1,money:'200',tname:'购物'}]}}})
+budgetApi.getSummary=async()=>ok({configured:true,budget:2600,spent:1000,planned:100,remainingDays:10,mode:'BUDGET',startDay:1,cycleStart:currentMonth+'-01',cycleEnd:currentMonth+'-'+new Date(today.getFullYear(),today.getMonth()+1,0).getDate()})
+const app=createApp(Coach,{modelValue:false})
+app.component('router-link',{template:'<span/>'})
+app.mount(root)
+const click=async text=>{root.querySelectorAll('button');const btn=[...root.querySelectorAll('button')].find(b=>b.getClientRects().length&&b.textContent.includes(text));if(!btn)throw Error(text);btn.click();await nextTick()}
+const check=text=>{if(!root.innerText.includes(text)||root.scrollWidth>width)throw Error(width+' '+text+' '+root.scrollWidth)}
+const enter=async(i,val)=>{const e=root.querySelectorAll('.fields input')[i];e.value=val;e.dispatchEvent(new Event('input'));await nextTick()}
+await click('财务诊断');await new Promise(resolve=>setTimeout(resolve,80));check('餐饮');check('2300.00')
+const preview=new URLSearchParams(location.search).get('preview')
+if(preview){
+  await import('../src/shared/styles/theme.css')
+  document.body.style.cssText='margin:0;background:#f5f7fc;font-family:Microsoft YaHei,sans-serif'
+  root.style.width=(Number(new URLSearchParams(location.search).get('width'))||innerWidth)+'px'
+  await click(preview)
+  if(preview==='月度规划'){await enter(0,8000);await enter(1,1800);await enter(2,3000)}
+  if(preview==='消费决策'){await enter(0,1200);await enter(1,500)}
+  await new Promise(()=>{})
+}
+if(root.querySelectorAll('.overview .track').length!==2)throw Error('diagnostic bars')
+root.querySelector('.reply details').open=true
+check('次数变化影响')
+await click('按历史月均');await enter(1,1400);await enter(2,500);check('700.00');check('¥7000.00')
+if(!root.querySelector('.allocation-bar .track i'))throw Error('income distribution')
+await click('预算调整 ↓')
+if(!root.querySelector('.budget-details').open)throw Error('budget shortcut')
+root.querySelector('.budget-details').open=false
+const draft=root.querySelector('.trial input')
+if(draft.value || draft.placeholder!=='2600.00')throw Error('income changed budget')
+draft.value='2100';draft.dispatchEvent(new Event('input'));await nextTick()
+root.querySelector('.budget-details').open=true
+await tick();check('交通');check('购物');check('保留其他已有额度')
+const food=()=>root.querySelector('[aria-label="餐饮计划金额"]')
+const editFood=async value=>{food().value=value;food().dispatchEvent(new Event('input'));await nextTick()}
+await editFood('2100');check('超出上限')
+if(!root.querySelector('.allocation button:last-child').disabled)throw Error('over budget')
+await editFood('1200')
+await click('预览分类预算调整');check('核对 3 项变更');await click('取消调整')
+if(categoryWrites.length)throw Error('premature save')
+await click('预览分类预算调整')
+categoryList[0].amount='1501'
+await click('确认应用分类预算');await tick();check('预算已有变化')
+if(categoryWrites.length)throw Error('overwriting changes')
+await click('重新读取');await tick();await editFood('1200')
+await click('预览分类预算调整');await click('确认应用分类预算');await tick()
+if(categoryWrites.length!==1||categoryList.length!==4||categoryList.find(c=>c.typeId===4).amount!=='100.00'||categoryList.find(c=>c.typeId===1).amount!=='1200.00'||writes.length)throw Error('category save')
+check('本期还可花');check('¥1000.00');check('¥100.00')
+await click('按规划试算');await enter(0,1200);check('−¥200.00');check('账本总预算未变')
+if(root.querySelectorAll('.tile .choices article').length!==3)throw Error('purchase cards')
+await click('改用账本预算');check('¥300.00')
+await click('月度规划')
+if(writes.length||plans.length)throw Error('trial wrote to ledger')
+const original=window.fetch
+const sent=[]
+window.fetch=async(url,options)=>{sent.push(JSON.parse(options.body));return new Response('data: {"type":"delta","text":"餐饮频次增加。错误金额9999元。\\n建议下一步：预览总预算"}\n\ndata: {"type":"done"}\n\n',{headers:{'Content-Type':'text/event-stream'}})
+}
+const simulation=root.querySelector('.scenario')
+if(simulation.open || root.innerText.includes('历史低点'))throw Error('automatic stress')
+await click('AI 智能生成月度规划');await tick()
+check('餐饮频次增加')
+if(root.querySelectorAll('.plan-cards section>div').length!==4)throw Error('missing detail')
+if(root.innerText.includes('错误金额'))throw Error('unverified model money')
+const payload=JSON.parse(sent[0].summary)
+if(payload.可选模拟 || payload.低收入情景 || payload.消费习惯.分类[0].名称!=='餐饮')throw Error('planning data')
+simulation.open=true
+await tick()
+await click('收入减少 10%');await tick()
+await click('请 AI 分析此情景');await tick()
+if(JSON.parse(sent[1].summary).可选模拟.模拟收入!=='¥2340.00')throw Error('scenario income')
+await click('重新生成方案');await tick()
+if(JSON.parse(sent[2].summary).可选模拟 || JSON.parse(sent[2].summary).预计收入!=='¥2600.00')throw Error('scenario leaked')
+await click('目标太紧时怎么改');await click('进一步提问');await tick()
+if(!JSON.parse(sent[3].summary).原方案摘要 || !sent[3].question.includes('目标太紧'))throw Error('followup')
+simulation.open=false
+await tick()
+window.fetch=original
+await click('预览总预算 →');check('确认修改总预算');await click('取消')
+if(writes.length)throw Error('cancel')
+await click('预览总预算');await click('确认修改总预算');await tick()
+if(writes.length!==1||writes[0].amount!=='2100.00'||writes[0].startDay!==1)throw Error('budget')
+await click('按规划试算');await enter(0,1200);check('−¥200.00');check('改选半价款');check('¥400.00')
+async function reserve(){
+ await click('计划购买半价款')
+ const input=root.querySelector('.confirm input')
+ input.value='测试耳机';input.dispatchEvent(new Event('input'));await nextTick()
+ await click('确认加入待付');await tick()
+}
+await reserve()
+check('已预留')
+await enter(0,1200);await reserve();check('请勿重复添加')
+if(plans.length!==1||plans[0].amount!=='600.00')throw Error('plan')
+await click('清空试算');check('输入消费金额')
+await click('理财助手');await tick()
+const change=async(el,val)=>{el.value=val;el.dispatchEvent(new Event(el.tagName==='SELECT'?'change':'input'));await nextTick()}
+const inputs=root.querySelectorAll('.invest input')
+if(inputs[0].value!=='2600.00'||inputs[1].value!=='2300.00'||inputs[2].value!=='0.00'||inputs[6].value!=='6700.00')throw Error('autofill '+Array.from(inputs,x=>x.value))
+if(inputs[5].value!=='6900.00')throw Error('3 months')
+await change(inputs[1],'2000')
+if(inputs[5].value!=='6000.00')throw Error('living changes emergency')
+await click('6 个月 ·')
+if(inputs[5].value!=='12000.00')throw Error('6 months')
+await click('3 个月 ·')
+if(inputs[6].value!=='7000.00')throw Error('recalculate')
+await click('恢复全部自动估算')
+root.querySelectorAll('.ledger .account input')[1].click();await nextTick()
+if(inputs[6].value!=='7200.00')throw Error('account toggle')
+const selects=root.querySelectorAll('.invest select')
+for (const [i,v] of ['2600','1800','200','100','1500','3000','700'].entries())await change(inputs[i],v)
+for (const [i,v] of ['clear','long','large'].entries())await change(selects[i],v)
+window.fetch=async(url,opts)=>{
+ const context=JSON.parse(JSON.parse(opts.body).summary)
+ if(context.任务!=='月收入分配'||context.月收入!=='¥2600.00')throw Error('allocation inputs')
+ const text=JSON.stringify({months:6,share:40,bucket:'长期储备',why:'模拟分配依据',emergency:'测试收入波动'})
+ return new Response('data: '+JSON.stringify({type:'delta',text})+'\n\ndata: {"type":"done"}\n\n',{headers:{'Content-Type':'text/event-stream'}})
+}
+await click('让 AI 推荐每月分配方案');await tick();check('模拟分配依据');check('长期储备')
+window.fetch=original
+const ai=getAiRequest(),originalGet=ai.get
+ai.get=async (url,config)=>{
+ if(url.endsWith('/candidates')){
+  const items=['money','bond','index'].flatMap((kind,k)=>{
+   const [category,rating,prefix]=({money:['货币型-普通货币','低风险','货币'],bond:['债券型-中短债','中低风险','债券'],index:['指数型-股票','中高风险','指数']})[kind]
+   return Array.from({length:10},(_,i)=>({kind,category,rating,name:prefix+'选项'+i,code:String(666600+k*10+i),status:'开放申购 开放赎回',money:kind==='money',minimum:i===2?600:10,fees:{管理费率:0.2,托管费率:0.1,销售服务费率:kind==='index'?(9-i)*0.1:0.2},points:Array.from({length:65},(_,j)=>['2026-12-15',1,j===2?-2:0])}))
+  })
+  return {data:{items,total:30,examined:30,verified:30,complete:true,directorySize:30808,checked:'2026-12-16T09:00:00',stale:false}}
+ }
+ if(url.endsWith('/search')){
+  const {q,category}=config.params
+  const rows=[{name:'纳斯达克100ETF大成',code:'159513',category:'指数型-海外股票'},{name:'纳斯达克100ETF招商',code:'159659',category:'指数型-海外股票'},{name:'纳斯达克混合',code:'000001',category:'混合型'}]
+  const items=rows.filter(s=>s.name.includes(q)&&(!category||category===s.category))
+  return {data:{items,total:items.length,checked:'2026-12-16',stale:false}}
+ }
+ const code=url.slice(-6),money=['000198','000359'].includes(code)
+ if(code.startsWith('66662'))return {data:{code,name:'指数回测'+code,money:false,points:Array.from({length:220},(_,j)=>[new Date(Date.UTC(2026,0,j+1)).toISOString().slice(0,10),1,j===219?10:0])}}
+ return {data:{code,name:'模拟基金'+code,money,category:money?'货币':'指数',checked:'2026-12-16T10:00:00',fees:{管理费率:0.15},status:'暂停申购',points:[['2026-12-10',1,0],['2026-12-11',1.1,10],['2026-12-12',0.88,-20]]}}
+}
+const entry=['2600','1800','200','100','1500','3000','700']
+for (const [i,v] of ['888888','1','1','0','0','60000','0'].entries())await change(inputs[i],v)
+await click('已核对预留');check('预计月结余');check('¥888886.00');check('未来月结余')
+if(root.innerText.includes('极端情况下月结余'))throw Error('stress on by default')
+await click('启用收入压力测试');check('极端情况下月结余');check('¥114.00')
+for (const [i,v] of entry.entries())await change(inputs[i],v)
+await change(selects[1],'soon')
+await click('已核对预留');check('为什么本次筛选参考额是 0 元？');check('应急金还差')
+if(root.innerText.includes('110020'))throw Error('ineligible sample')
+for(const [i,v] of ['10000','4400','0','0','0','13200','0'].entries())await change(inputs[i],v)
+await change(selects[1],'short');await change(selects[2],'moderate')
+await click('已核对预留');await tick()
+check('当前闲钱为 0 元');check('¥1120.00');check('¥3360.00');check('¥4480.00');check('货币选项0');check('为什么入选')
+if(root.innerText.includes('指数选项')||root.querySelector('.replay input')?.value!=='3360.00')throw Error('forecast only')
+await change(root.querySelector('.recurring select'),'6');check('¥6720.00')
+const monthlyInput=root.querySelector('.recurring input')
+await change(monthlyInput,'9');check('没有满足当前条件')
+await change(monthlyInput,'5601')
+if(root.querySelector('.recommend'))throw Error('forecast over limit')
+await change(monthlyInput,'100');await tick();check('货币选项0')
+for(const [i,v] of entry.entries())await change(inputs[i],v)
+await change(selects[2],'large')
+await change(selects[1],'long')
+await click('已核对预留');await tick();check('指数选项9');check('¥500.00')
+if(root.innerText.includes('指数选项2')||root.querySelectorAll('.recommend article').length!==5)throw Error('ranking')
+await click('方便用钱');check('货币选项0')
+await click('偏好短债');check('债券选项0')
+await click('按期限和风险');check('指数选项9')
+await change(root.querySelector('.tolerance input'),'5');check('货币选项0')
+if(root.innerText.includes('指数选项9'))throw Error('loss cap')
+await change(root.querySelector('.tolerance input'),'10');check('指数选项9')
+await click('回测这只基金');await tick()
+await change(root.querySelector('.replay input'),'300');check('指数回测666629');check('¥330.00');check('¥100.00')
+await click('启用收入压力测试');check('¥500.00');check('指数选项9')
+if(root.innerText.includes('极端情况下月结余'))throw Error('stress still visible')
+await change(root.querySelector('.replay input'),'1200')
+check('比筛选参考额多');check('¥1320.00')
+await change(root.querySelector('.replay select'),'666628');await tick();check('指数回测666628')
+if(root.querySelectorAll('.replay circle').length!==3)throw Error('deposit chart')
+await click('超短债基金');await tick();check('债券选项0')
+await click('货币市场基金');await tick();check('货币选项0')
+await click('对比已选两只');await tick();check('模拟基金666600');check('模拟基金666601')
+await click('看每天的收益');await tick();check('当日收益估算');check('历史万份收益');check('暂停申购')
+await click('沪深300联接');await tick()
+check('8,800.00 元');check('2,000.00 元')
+await change(root.querySelector('.invest select[aria-label="模拟本金"]'),'1000')
+check('880.00 元');check('200.00 元')
+await click('查看完整费率');await tick()
+check('20.00%');check('年化波动率');check('0.15%');check('历史单位净值')
+await click('近30天');check('最大回撤')
+await click('管理费');check('1.50 元/年')
+const searchBox=root.querySelector('.picker input[type=search]')
+await change(searchBox,'不存在的基金')
+await click('搜索');await tick();check('没有匹配结果')
+await change(searchBox,'纳斯达克')
+await click('搜索');await tick();check('找到 3 条')
+await click('纳斯达克100ETF大成');await new Promise(r=>setTimeout(r,370))
+check('只看同类');check('找到 2 条')
+if(root.innerText.includes('纳斯达克混合'))throw Error('category filter')
+await click('纳斯达克100ETF招商');await click('开始对比这两只基金');await tick()
+check('模拟基金159513');check('模拟基金159659')
+await click('移除');await tick();check('单独查看这只基金')
+await click('单独查看这只基金');await tick();check('模拟基金159659')
+ai.get=originalGet
+await click('理财信息分析')
+financeLearningApi.news=async()=>ok({articles:[{id:'test',source:'测试来源',title:'利率变动测试',summary:'示例摘要'}],sources:[]})
+financeLearningApi.article=async()=>{throw Error('no body')}
+await click('读取财经资讯');await tick();await click('利率变动测试')
+window.fetch=async(url,opts)=>{
+ const data=JSON.parse(opts.body)
+ if(data.article.text.includes('示例摘要') && !opts.body.includes('2600') && data.question.includes('货币市场基金'))
+   return new Response('data: {"type":"delta","text":"模拟解读完成"}\n\ndata: {"type":"done"}\n\n',{headers:{'Content-Type':'text/event-stream'}})
+ throw Error('privacy')
+}
+await click('分析事实');await tick();check('仅分析标题与摘要');check('模拟解读完成')
+await click('闲钱与选基')
+window.fetch=async(url,opts)=>{
+ const data=JSON.parse(opts.body)
+ if(!data.question.includes('货币市场基金')||!data.question.includes('风险情景')||opts.body.includes('2600'))throw Error('wrong context')
+ const text='披露事实：模拟解读完成【段落1】\n可能影响：事件 → 因素 → 结果\n风险情景：有不确定性\n核验清单：官方公告'
+ return new Response('data: '+JSON.stringify({type:'delta',text})+'\n\ndata: {"type":"done"}\n\n',{headers:{'Content-Type':'text/event-stream'}})
+}
+await click('分析与该类基金');await tick();check('自动匹配');check('模拟解读完成')
+if(root.querySelectorAll('.reader .cards article').length!==4||root.querySelectorAll('.reader .path').length!==3)throw Error('news cards')
+window.fetch=original
+await change(root.querySelector('textarea'),'基金公告')
+if(root.innerText.includes('模拟解读完成'))throw Error('stale news')
+app.unmount()
+async function remount(user){
+ localStorage.setItem('easyaccounts.userId',user)
+ const next=createApp(Coach,{modelValue:false})
+ next.component('router-link',{template:'<span/>'})
+ next.mount(root);await tick();await click('理财助手');await tick()
+ return next
+}
+localStorage.setItem('mockGoals:ea_test2',JSON.stringify([{name:'出游',target:800,current:300,deadline:new Date(Date.now()+864000000).toISOString()}]))
+const other=await remount('ea_test2')
+if(root.querySelector('.invest input').value!=='2600.00')throw Error('account isolation')
+const second=root.querySelectorAll('.invest input')
+if(second[2].value!=='500.00'||second[6].value!=='5900.00')throw Error('goal reserve')
+root.querySelector('.ledger .account input').click();await nextTick()
+if(second[6].value!=='6200.00')throw Error('separate goal account')
+localStorage.removeItem('easyaccounts.investment.v1:ea_test2')
+other.unmount()
+const restored=await remount('ea_test1')
+check('已恢复上次填写')
+if(root.querySelectorAll('.invest input')[6].value!=='700'||root.querySelectorAll('.invest select')[1].value!=='long')throw Error('restore inputs')
+await click('清除本机填写记录')
+if(localStorage.getItem('easyaccounts.investment.v1:ea_test1')||root.querySelectorAll('.invest input')[6].value!=='6700.00')throw Error('clear draft')
+const restoredInputs=root.querySelectorAll('.invest input')
+await change(restoredInputs[4],'900')
+await click('加入储蓄目标');await tick()
+check('已同步到账号储蓄目标')
+if(restoredInputs[2].value!=='500.00'||restoredInputs[6].value!=='5300.00')throw Error('emergency duplicate '+Array.from(restoredInputs,x=>x.value))
+await click('6 个月 ·');await click('更新应急金目标');await tick()
+const goalKey='mockGoals:ea_test1'
+const records=JSON.parse(localStorage.getItem(goalKey))
+if(records.length!==1||records[0].target!==13800||records[0].current!==900)throw Error('upsert')
+restored.unmount()
+records[0].current=1800
+localStorage.setItem(goalKey,JSON.stringify(records))
+const revisit=await remount('ea_test1')
+if(root.querySelectorAll('.invest input')[4].value!=='1800.00'||root.querySelectorAll('.invest input')[2].value!=='1000.00')throw Error('progress sync')
+revisit.unmount()
+localStorage.removeItem(goalKey)
+localStorage.removeItem('easyaccounts.investment.v1:ea_test1')
+const router=createRouter({history:createMemoryHistory(),routes:[{path:'/planner',component:Planner}]})
+await router.push('/planner?tab=goals')
+const goalApp=createApp(Planner)
+goalApp.use(router)
+const oldState=window.history.state
+window.history.replaceState({coachPurchase:120000},'')
+goalApp.mount(root)
+await tick()
+if(root.querySelector('input[placeholder="目标金额"]')?.value!=='1200')throw Error('goal prefill')
+window.history.replaceState(oldState,'')
+goalApp.unmount()
+}
+status.textContent='PASS 340 1080'
+}catch(e){status.textContent='FAIL '+e.stack}
+</script>
+
+
+

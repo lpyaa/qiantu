@@ -1,0 +1,125 @@
+databaseChangeLog:
+  - changeSet:
+      id: 2.9.0-create-flow-import-batch
+      author: codex
+      changes:
+        - createTable:
+            tableName: flow_import_batch
+            remarks: "账单导入批次，可审计并支持回滚"
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: source_type
+                  type: VARCHAR(20)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: file_name
+                  type: VARCHAR(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: file_hash
+                  type: VARCHAR(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: status
+                  type: VARCHAR(20)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: total_count
+                  type: INT
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: imported_count
+                  type: INT
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: duplicate_count
+                  type: INT
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: DATETIME
+                  constraints:
+                    nullable: false
+              - column:
+                  name: rolled_back_at
+                  type: DATETIME
+
+        - createTable:
+            tableName: flow_import_item
+            remarks: "账单导入明细及交易指纹"
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: batch_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: row_no
+                  type: INT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: fingerprint
+                  type: VARCHAR(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: active_fingerprint
+                  type: VARCHAR(64)
+                  remarks: "有效导入时等于 fingerprint，回滚后置空以允许再次导入"
+              - column:
+                  name: external_txn_id
+                  type: VARCHAR(100)
+              - column:
+                  name: flow_id
+                  type: INT
+              - column:
+                  name: status
+                  type: VARCHAR(20)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: raw_summary
+                  type: VARCHAR(500)
+
+        - addUniqueConstraint:
+            tableName: flow_import_item
+            columnNames: active_fingerprint
+            constraintName: uk_flow_import_fingerprint
+        - createIndex:
+            tableName: flow_import_item
+            indexName: idx_flow_import_item_batch
+            columns:
+              - column:
+                  name: batch_id
+        - addForeignKeyConstraint:
+            baseTableName: flow_import_item
+            baseColumnNames: batch_id
+            referencedTableName: flow_import_batch
+            referencedColumnNames: id
+            constraintName: fk_flow_import_item_batch
+            onDelete: CASCADE

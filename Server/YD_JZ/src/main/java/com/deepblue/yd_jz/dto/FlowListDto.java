@@ -1,0 +1,53 @@
+package com.deepblue.yd_jz.dto;
+
+import lombok.Data;
+
+import java.util.List;
+
+@Data
+public class FlowListDto {
+    private String totalIn;
+    private String totalOut;
+    private String totalEarn;
+    private List<FlowTypeDto> typeList;
+
+    private List<FlowListSingleDto> flows;
+
+
+    @Data
+    public static class FlowListSingleDto {
+        private int id;
+        private String tName;
+        private String icon;
+        private String parentIcon;
+        private String money;
+        private boolean exempt;
+        private boolean collect;
+        private int handle;
+        private String hName;
+        private String note;
+        private boolean excludeFromBudget;
+        private boolean excludeFromStatistics;
+        private boolean reimbursable;
+        private String counterparty;
+        private String tags;
+        private String financialDetails;
+        private String aName;
+        private String toAName;
+        private String fDate;
+        private String occurredAt;
+        private String from;
+        private boolean hasImages;
+    }
+
+@Data
+    public static class FlowTypeDto {
+        private String typeName;
+        private String money;
+        private int typeId;
+        private boolean parent;
+        private List<FlowTypeDto> children;
+
+
+    }
+}

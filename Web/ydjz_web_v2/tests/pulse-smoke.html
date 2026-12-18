@@ -1,0 +1,72 @@
+<!doctype html><meta charset="utf-8"><div id="fixture"></div><output id="status">waiting</output>
+<script type="module">
+import './mock-history.js' 
+import {createApp,h,nextTick} from 'vue'
+import {createRouter,createMemoryHistory} from 'vue-router'
+import PulseHost from '../src/shared/components/PulseHost.vue'
+import PulseLink from '../src/shared/components/PulseLink.vue'
+import ReviewReport from '../src/shared/components/ReviewReport.vue'
+import {planningApi} from '../src/shared/stores/planning'
+import {flowApi} from '../src/shared/api/flow'
+import {budgetApi} from '../src/shared/api/budget'
+import {month,posted,clearPulse} from '../src/shared/stores/pulse'
+import {shift} from '../src/shared/utils/audit'
+const status=document.querySelector('#status'),root=document.querySelector('#fixture')
+const m=month.value,last=shift(m,-1)
+const data=x=>({data:{code:0,data:x}})
+const mock=new Map([['token','test'],['easyaccounts.userId','ea_mock']])
+Object.defineProperty(window,'localStorage',{value:{getItem:k=>mock.get(k)||null,setItem:(k,v)=>mock.set(k,v)}})
+let deleted=0,plan,printed=false,aiBody=''
+const bill={id:1,money:'35',fdate:m+'-01',handle:1,tname:'餐饮',note:'敏感备注',occurredAt:m+'-01 12:00:00',aname:'银行卡'}
+planningApi.list=async()=>data([{key:'month:'+last,version:1,value:{month:last,saving:300000,confirmed:200000,budget:400000,categories:{餐饮:10000}}}])
+budgetApi.getSummary=async()=>data({configured:true,cycleStart:m+'-01',cycleEnd:m+'-28',budget:4000,spent:3800,remaining:200,projectedRemaining:165,remainingDays:4,categories:[{typeId:1,typeName:'餐饮',remaining:-35,amount:100,spent:135}]})
+budgetApi.getTrend=async({start})=>data([{date:start,spent:35}])
+budgetApi.getHistory=async()=>data([])
+budgetApi.getPlans=async()=>data([])
+flowApi.getMonthList=async(a,b,key)=>data({flows:key===m?[bill,...(deleted?[]:[{...bill,id:2,occurredAt:m+'-01 12:02:00'}])]:[{...bill,id:3,fdate:key+'-01'},{...bill,id:4,handle:0,fdate:key+'-01',money:'8000'}]})
+flowApi.delete=async id=>{deleted=id;return data(null)}
+window.fetch=async(url,params)=>{
+ aiBody=params.body
+ return new Response('data: '+JSON.stringify({type:'delta',text:'模拟分析结果'})+'\n\ndata: {"type":"done"}\n\n',{headers:{'Content-Type':'text/event-stream'}})
+}
+window.print=()=>{printed=document.querySelector('#ea-review-print')?.textContent.includes('模拟分析结果')}
+const wait=async()=>{await nextTick();await new Promise(r=>setTimeout(r,55))}
+function assert(ok,msg){if(!ok)throw Error(msg)}
+async function click(text,scope=document){
+ const btn=[...scope.querySelectorAll('button')].find(b=>b.textContent.includes(text))
+ assert(btn,'没有 '+text);btn.click();await wait()
+}
+try{
+for(const width of [340,1080]){
+ mock.delete('ea.audit.v1:ea_mock');deleted=0;plan=null;printed=false;clearPulse()
+ root.style.width=width+'px'
+ const router=createRouter({history:createMemoryHistory(),routes:[{path:'/:pathMatch(.*)*',component:{render(){}}}]})
+ await router.push('/board')
+ const app=createApp({render:()=>h('div',[h(PulseHost,{mobile:width===340}),h(PulseLink),h(ReviewReport,{onPlan:v=>plan=v})])})
+ app.use(router);app.mount(root);await wait()
+ assert(document.querySelector('.pulse-pop'),'主动提醒')
+ await click('财务提醒与账单')
+ const dlg=document.querySelector('dialog')
+ assert(dlg.open&&dlg.textContent.includes('相隔约 2 分钟'),'重复检测')
+ await click('AI 解读',dlg)
+ assert(dlg.textContent.includes('模拟分析结果')&&!aiBody.includes('敏感备注'),'提醒解读')
+ await click('保留两笔',dlg);assert(!deleted&&!dlg.querySelector('article .confirm')&&![...dlg.querySelectorAll('article')].some(el=>el.textContent.includes('相隔约')),'保留')
+ await click('查看已忽略',dlg);await click('恢复提醒',dlg)
+ await click('确认重复',dlg);assert(!deleted,'删除前需确认')
+ await click('永久删除',dlg);assert(deleted===1,'明确删除')
+ await click('关闭',dlg)
+ await posted({money:'35',fDate:m+'-01',typeId:1},1,'餐饮');await wait()
+ assert(document.querySelector('.pulse-pop').textContent.includes('预算超出 ¥35.00'),'实时反馈')
+ assert(document.querySelector('.pulse-pop').textContent.includes('今日预算剩余 ¥15.00'),'今日额度')
+ await click('完成');await click('查看复盘')
+ assert(root.textContent.includes('¥8000.00')&&root.textContent.includes('66.67%'),'报告金额')
+ await click('对比上月');await click('生成 AI 月度复盘')
+ assert(root.textContent.includes('模拟分析结果')&&!aiBody.includes('敏感备注')&&!aiBody.includes('银行卡'),'月报隐私')
+ await click('打印 / 导出');assert(printed,'导出')
+ await click('带入下月');assert(plan.income===800000&&plan.budget===400000,'规划联动')
+ assert(root.scrollWidth<=width+2,'横向溢出')
+ app.unmount()
+}
+status.textContent='PASS 340 1080'
+}catch(e){status.textContent='Error: '+e.message+' '+e.stack}
+</script>

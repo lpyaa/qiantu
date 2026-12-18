@@ -1,0 +1,8 @@
+.qt-splash{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 100%,#ffe6bc,transparent 52%),linear-gradient(#e3e8ff,#fafaff);color:#192c66;font-family:"Microsoft YaHei",sans-serif}
+.qt-splash img{box-shadow:0 12px 30px #3048bb30;border-radius:24%}
+.qt-splash strong{font-size:36px;letter-spacing:.12em;margin:18px 0 6px;padding-left:.12em}
+.qt-splash span{font-size:16px;letter-spacing:2px}
+.qt-splash i{width:104px;height:3px;margin-top:32px;border-radius:8px;background:linear-gradient(90deg,#bac5ee,#354fc3,#bac5ee);background-size:200%;animation:qtload 1.1s linear infinite}
+@keyframes qtload{to{background-position:200% 0}}
+@media(prefers-reduced-motion:reduce){.qt-splash i{animation:none}}
+.dark .qt-splash{background:linear-gradient(#101835,#242f5b);color:#f4f5ff}

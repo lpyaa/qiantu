@@ -1,0 +1,15 @@
+databaseChangeLog:
+  - changeSet:
+      id: category-icons-and-defaults-v1
+      author: easyaccounts
+      changes:
+        - addColumn:
+            tableName: type
+            columns:
+              - column:
+                  name: icon
+                  type: varchar(32)
+        - sqlFile:
+            path: category-defaults.sql
+            relativeToChangelogFile: true
+            encoding: UTF-8

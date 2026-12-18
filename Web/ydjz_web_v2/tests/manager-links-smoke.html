@@ -1,0 +1,151 @@
+<!doctype html><meta charset="utf-8"><div id="fixture"></div><output id="status">waiting</output>
+<script type="module">
+import {createApp, nextTick, h, ref} from 'vue'
+import {createRouter, createMemoryHistory} from 'vue-router'
+import ManagerTools from '../src/shared/components/ManagerTools.vue'
+import Planner from '../src/mobile/views/Planner.vue'
+import {budgetApi} from '../src/shared/api/budget'
+import {homeApi} from '../src/shared/api/home'
+import {flowApi} from '../src/shared/api/flow'
+const root = document.querySelector('#fixture')
+const status = document.querySelector('#status')
+const ok = data => ({data:{code:0,data}})
+import {planningApi,months,refreshPlanning} from '../src/shared/stores/planning'
+import {typeApi} from '../src/shared/api/type'
+import {accountApi} from '../src/shared/api/account'
+import ReplyActions from '../src/shared/components/ReplyActions.vue'
+let docs=[],payments=[]
+planningApi.list=async()=>ok(docs)
+planningApi.save=async(name,body)=>{
+ const key=name==='month'?body.month:'goals'
+ const version=body.version+1
+ docs=[...docs.filter(d=>d.key!==key),{key,version,value:JSON.parse(JSON.stringify(body.goals||body))}]
+ return ok(version)
+}
+planningApi.purchase=async body=>{payments.push(body);return ok(77)}
+accountApi.getAll=async()=>ok([{id:1,name:'现金'}])
+typeApi.getAll=async()=>ok([{id:5,actionId:3,action:{handle:1},tname:'餐饮'}])
+budgetApi.getConfig=async()=>ok({configured:true,amount:4000})
+budgetApi.getCategories=async()=>ok([])
+let configured = true
+budgetApi.getSummary = async () => ok({configured,budget:configured?4000:0,spent:4500,planned:300,remainingDays:10,mode:'BUDGET',cycleStart:'2026-12-01',cycleEnd:'2026-12-31'})
+budgetApi.getInsights = async () => ok({forecast:5000})
+homeApi.getHomeInfoByYear=async()=>ok({accounts:[{id:1,accountName:'现金',accountAsset:5000,exemptAsset:0,accountType:0}]})
+flowApi.getMonthList = async (_,__,month) => ok({flows:[
+  {handle:0,money:8000,fdate:month+'-01'},{handle:1,money:4500,fdate:month+'-01'}
+]})
+const tick = () => new Promise(resolve => setTimeout(resolve,60))
+function check(value, reason) { if (!value) throw Error(reason) }
+try {
+  for (const width of [340,1080]) {
+    docs=[];payments=[];await refreshPlanning()
+    configured=true
+    root.style.width = width + 'px'
+    const router = createRouter({history:createMemoryHistory(),routes:[
+      {path:'/planner',component:Planner},{path:'/ai',component:ManagerTools},
+      {path:'/financial-health',component:{}},{path:'/flow',component:{}}
+    ]})
+    await router.push('/ai')
+    const chat = ref(true)
+    const app = createApp({render:()=>h(ManagerTools,{modelValue:chat.value,'onUpdate:modelValue':v=>chat.value=v})})
+    app.use(router).mount(root)
+    const tabs = root.querySelectorAll('.manager-tabs button')
+    check(tabs.length===5,'tabs')
+    const planning = ['goals','subscriptions','scenarios'].map(tab=>'/planner?tab='+tab)
+    for (const [i,expected] of [[0,[]],[1,['/financial-health','/analysis']],[2,['/budget',...planning]],[3,[]],[4,[]],[0,[]]]) {
+      tabs[i].click()
+      await tick()
+      const links = [...root.querySelectorAll('.manager-links a')]
+      check(links.map(a=>a.getAttribute('href')).join()===expected.join(),'links '+i)
+      check(links.every(a=>a.offsetWidth && a.getBoundingClientRect().right<=root.getBoundingClientRect().right+1),'overflow '+width)
+    }
+    tabs[3].click()
+    await tick()
+    const has = text => root.textContent.includes(text)
+    check(has('实际结余¥3500.00') && has('已超预算¥500.00'),'separate totals')
+    const set = (el,v) => {el.value=v;el.dispatchEvent(new Event('input'))}
+    set(root.querySelectorAll('.fields input')[0],'200')
+    set(root.querySelectorAll('.fields input')[1],'1000')
+    await nextTick()
+    check(has('购买后本月结余¥3300.00') && has('再预留储蓄后¥2300.00') && has('预留待付后−¥1000.00') && has('¥4800.00'),'purchase')
+    check(root.scrollWidth<=width,'purchase overflow')
+    tabs[2].click()
+    await tick()
+    const inputs=root.querySelectorAll('.fields input')
+    set(inputs[0],'8000'); set(inputs[1],'2500'); set(inputs[2],'3000')
+    await nextTick()
+    check(has('下月行动建议') && has('弹性消费总额¥1500.00') && has('¥1000.00 可留作应急备用'),'automatic plan')
+    check(root.scrollWidth<=width,'plan overflow')
+    set(inputs[2],'6000')
+    await nextTick()
+    check(has('最多能存 ¥5500.00') && has('比目标少 ¥500.00'),'precise savings gap')
+    root.querySelector('.advice button').click()
+    await nextTick()
+    check(has('按以下安排可达到储蓄目标'),'recalculate')
+    tabs[0].click()
+    await tick()
+    configured=false
+    tabs[3].click()
+    await tick()
+    check(has('未设置生活预算') && !has('已超预算') && has('购买后本月结余¥3300.00'),'no budget')
+    tabs[2].click()
+    await tick()
+    check(has('下月行动建议') && !root.querySelector('.allocation'),'no budget plan')
+    root.querySelector('.tracking button').click()
+    await nextTick()
+    check(!docs.length,'premature plan save')
+    root.querySelector('.snapshot button').click()
+    await tick()
+    check(docs.length===1 && docs[0].value.income===800000 && docs[0].value.confirmed===0,'plan save')
+    const now=new Date()
+    const key=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')
+    docs=[{key,version:1,value:{...docs[0].value,month:key,budget:400000,saving:300000}}]
+    await refreshPlanning();await tick()
+    check(has('超出 ¥500.00') && has('已确认储蓄'),'actual vs planned')
+    const btn=text=>[...root.querySelectorAll('button')].find(b=>b.innerText===text)
+    btn('确认本月已存金额').click();await nextTick()
+    set(root.querySelector('.tracking input'),'1000');await nextTick()
+    btn('保存进度').click();await tick()
+    check(docs[0].value.confirmed===100000,'confirmed progress')
+    tabs[3].click();await tick()
+    root.querySelector('.pay-link').click();await tick()
+    check(!payments.length,'purchase before confirmation')
+    set(document.querySelector('.pay-box select'),'5')
+    document.querySelector('.pay-box select').dispatchEvent(new Event('change'))
+    await nextTick()
+    document.querySelector('.pay-box').dispatchEvent(new Event('submit',{cancelable:true}))
+    await tick()
+    check(payments.length===1 && payments[0].amount==='200.00' && payments[0].typeId===5,'purchase')
+    app.unmount()
+    let picked
+    const replies=createApp(ReplyActions,{item:{kind:'budget',amount:300000},text:'预算',onOpen:item=>picked=item})
+    replies.use(router).mount(root)
+    btn('带入建议预算').click(); await nextTick()
+    check(picked?.amount===300000 && docs.length===1,'safe shortcut')
+    replies.unmount()
+    await router.push(planning[0])
+    const planner=createApp(Planner)
+    window.history.replaceState({coachPurchase:120000},'')
+    planner.use(router).mount(root)
+    await tick()
+    check(root.querySelector('input[placeholder="目标金额"]')?.value==='1200','prefill')
+    for (const [i,label] of [[1,'固定支出候选'],[2,'月底预测'],[0,'创建财务目标']]) {
+      await router.push(planning[i])
+      await nextTick()
+      check(root.innerText.includes(label),label)
+    }
+    await router.push(planning[2])
+    await nextTick()
+    const fields=root.querySelectorAll('.form input')
+    set(fields[0],'100');set(fields[1],'300')
+    await nextTick()
+    check(has('¥5300.00') && has('¥-200.00'),'forecast')
+    btn('20%').click();await nextTick()
+    check(has('¥5260.00')&&has('¥-160.00'),'only cut future discretionary expenses')
+    btn('重置全部').click();await nextTick()
+    check(has('¥5000.00')&&fields[0].value==='','reset scenario')
+    planner.unmount()
+  }
+  status.textContent='PASS 340 1080'
+} catch (error) { status.textContent='FAIL '+error.stack }
+</script>

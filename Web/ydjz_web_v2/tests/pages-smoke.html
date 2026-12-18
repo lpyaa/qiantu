@@ -1,0 +1,61 @@
+<!doctype html><meta charset="utf-8"><div id="fixture"></div><output id="status">waiting</output>
+<script type="module">
+import {createApp,h,ref} from 'vue'
+import {createMemoryHistory,createRouter,RouterView} from 'vue-router'
+import {flowApi} from '../src/shared/api/flow'
+import {budgetApi} from '../src/shared/api/budget'
+import {planningApi} from '../src/shared/stores/planning'
+import {budget,auditOpen} from '../src/shared/stores/pulse'
+import {dateKey} from '../src/shared/utils/audit'
+import {preflight} from '../src/shared/services/preflight'
+import {getDailySummary} from '../src/shared/services/dailySummary'
+import StatsBridge from '../src/shared/components/StatsBridge.vue'
+import ManagerTools from '../src/shared/components/ManagerTools.vue'
+import LedgerTools from '../src/shared/components/LedgerTools.vue'
+import ReminderSettings from '../src/shared/components/ReminderSettings.vue'
+const status=document.querySelector('#status'),root=document.querySelector('#fixture')
+const tick=()=>new Promise(resolve=>setTimeout(resolve,80))
+const check=(ok,msg)=>{if(!ok)throw Error(msg)}
+const ok=data=>({data:{code:0,data}})
+const day=dateKey(new Date())
+const b={configured:true,cycleStart:day.slice(0,7)+'-01',cycleEnd:day,remainingDays:1,projectedRemaining:75,spent:25,budget:100,remaining:75,planned:0,dailyAvailable:75,categories:[]}
+budget.value=b
+budgetApi.getSummary=async()=>ok(b)
+budgetApi.getTrend=async()=>ok([{date:day,spent:25}])
+budgetApi.getHistory=async()=>ok([])
+budgetApi.getInsights=async()=>ok({})
+planningApi.list=async()=>ok([])
+flowApi.getMonthList=async (_,__,m)=>ok({flows:[{fdate:m+'-01',money:'8000',handle:0,tname:'工资'},{id:2,fdate:m+'-01',money:'25',handle:1,tname:'餐饮——午餐',occurredAt:'12:02'}]})
+try{
+ const entry={note:'',date:day.slice(0,7)+'-01',time:'12:00',category:'餐饮/午餐',amount:25,handle:1}
+ check((await preflight(entry))?.duplicate,'repeat')
+ check(!await preflight({...entry,time:'13:00'}),'different')
+ const d=await getDailySummary()
+ check(d.todayLeft===75,'today')
+ b.remainingDays=2;b.cycleEnd=dateKey(new Date(Date.now()+86400000))
+ check((await getDailySummary()).todayLeft===25,'today vs average')
+ for(const width of [340,1080]){
+  root.style.width=width+'px'
+  const chat=ref(true)
+  const router=createRouter({history:createMemoryHistory(),routes:[
+   {path:'/analysis',component:{render:()=>h('div',[h(LedgerTools,{mobile:width===340}),h(ReminderSettings),h(StatsBridge)])}},
+   {path:'/ai',component:{render:()=>h(ManagerTools,{modelValue:chat.value,'onUpdate:modelValue':v=>chat.value=v})}},
+   {path:'/:pathMatch(.*)*',component:{}}
+  ]})
+  await router.push('/analysis')
+  const app=createApp(RouterView).use(router)
+  app.mount(root)
+  await tick()
+  const button=t=>[...root.querySelectorAll('button')].find(el=>el.textContent.includes(t))
+  button('账单核对').click();check(auditOpen.value,'audit');auditOpen.value=false
+  check(root.querySelector('a[href*="account"]').getAttribute('href')===(width===340?'/setting/account':'/setting?panel=account'),'accounts')
+  button('查看复盘').click();await tick()
+  check(root.scrollWidth<=width,'stats width '+root.scrollWidth)
+  button('带入下月规划').click();await tick()
+  check(!chat.value&&router.currentRoute.value.path==='/ai','manager')
+  check(+root.querySelector('.fields input')?.value===8000,'review draft '+root.textContent.slice(0,120))
+  app.unmount()
+ }
+ status.textContent='PASS pages'
+}catch(e){status.textContent=e.stack}
+</script>

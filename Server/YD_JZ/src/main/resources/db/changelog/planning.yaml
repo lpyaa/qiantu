@@ -1,0 +1,18 @@
+databaseChangeLog:
+  - changeSet:
+      id: planning-1
+      author: easyaccounts
+      changes:
+        - sql:
+            sql: |
+              CREATE TABLE planning_record (
+                record_key VARCHAR(32) PRIMARY KEY,
+                version BIGINT NOT NULL,
+                payload MEDIUMTEXT NOT NULL
+              );
+              ALTER TABLE budget_planned_expense ADD COLUMN flow_id INT NULL;
+              CREATE UNIQUE INDEX uq_planned_flow ON budget_planned_expense(flow_id);
+              CREATE TABLE purchase_receipt (
+                request_id VARCHAR(64) PRIMARY KEY,
+                flow_id INT NULL
+              );

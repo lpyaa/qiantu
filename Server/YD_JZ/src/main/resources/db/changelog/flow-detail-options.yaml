@@ -1,0 +1,40 @@
+databaseChangeLog:
+  - changeSet:
+      id: flow-detail-options-v1
+      author: easyaccounts
+      changes:
+        - addColumn:
+            tableName: flow
+            columns:
+              - column:
+                  name: exclude_from_budget
+                  type: boolean
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+              - column:
+                  name: exclude_statistics
+                  type: boolean
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+              - column:
+                  name: reimbursable
+                  type: boolean
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+              - column:
+                  name: counterparty
+                  type: varchar(100)
+              - column:
+                  name: tags
+                  type: varchar(255)
+  - changeSet:
+      id: flow-detail-long-note-v1
+      author: easyaccounts
+      changes:
+        - modifyDataType:
+            tableName: flow
+            columnName: note
+            newDataType: varchar(1000)

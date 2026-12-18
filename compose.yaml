@@ -1,0 +1,49 @@
+services:
+  db:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      MYSQL_ROOT_HOST: "%"
+      TZ: Asia/Shanghai
+    volumes:
+      - mysql:/var/lib/mysql
+      - ./Server/MySQL/yd_jz_base.sql:/docker-entrypoint-initdb.d/01.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", 'MYSQL_PWD="$$MYSQL_ROOT_PASSWORD" mysql -h 127.0.0.1 -uroot yd_jz -e "SELECT 1 FROM action LIMIT 1"']
+      interval: 5s
+      timeout: 5s
+      retries: 60
+  server:
+    build: ./Server
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: server
+      DB_PASSWORD: ${DB_PASSWORD}
+      SPRING_DATASOURCE_URL: "jdbc:mysql://db:3306/yd_jz?useUnicode=true&characterEncoding=utf-8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true"
+    volumes:
+      - auth:/Ledger/auth
+      - images:/Ledger/images
+      - backup:/Ledger/backup
+  ai:
+    build: ./ai
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      LLM_EASY_ACCOUNTS_URL: ${LLM_URL:-http://host.docker.internal:11434/v1}
+      LLM_EASY_ACCOUNTS_MODEL: ${LLM_MODEL:-qwen2.5:7b}
+      LLM_EASY_ACCOUNTS_API_KEY: ${LLM_KEY:-ollama}
+    volumes:
+      - conversations:/app/koalaq_hub_python/resource/database
+  web:
+    build: ./Web
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8090}:80"
+    depends_on: [server, ai]
+volumes:
+  mysql:
+  auth:
+  images:
+  backup:
+  conversations:

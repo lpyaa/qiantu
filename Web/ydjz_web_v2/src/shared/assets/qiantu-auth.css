@@ -1,0 +1,53 @@
+/* Both form libraries use their own validation, loading and keyboard flow. */
+.auth-page{
+  --qt-ink:#18264b;--qt-muted:#65728b;--qt-action:#354fc3;--qt-panel:#fff;--qt-field:#f8faff;--qt-line:#dce2f1;
+  --el-color-primary:var(--qt-action);--van-primary-color:var(--qt-action);
+  display:grid;place-content:center;min-height:100vh;min-height:100dvh;box-sizing:border-box;
+  background:linear-gradient(132deg,#f9faff,#e8edfc 68%,#fff2da);color:var(--qt-ink);padding:32px;
+  font-family:Inter,"PingFang SC","Microsoft YaHei",sans-serif;text-align:left;
+}
+:global(html.dark .auth-page){
+  --qt-ink:#f2f5ff;--qt-muted:#b2bedb;--qt-action:#a4b7ff;--qt-panel:#182139;--qt-field:#101a30;--qt-line:#344260;background:#10162b
+}
+.auth-content{display:grid;grid-template-columns:52fr 48fr;width:min(1100px,93vw);min-height:clamp(560px,76vh,720px);border-radius:30px;overflow:hidden;box-shadow:0 24px 75px #233d821c}
+.brand-section,.header{background:#d9d6fa url('/qiantu.webp') center center/cover no-repeat;color:#172858;position:relative}
+.brand-inner{padding:clamp(30px,4vw,58px)}
+.logo-row{display:flex;align-items:center;gap:14px;line-height:1.3}
+.logo-img{display:block;width:60px;height:60px;border-radius:24%;box-shadow:0 6px 14px #2a3e931f}
+.app-name{font-size:30px;font-weight:800;letter-spacing:.08em}
+.logo-row span{display:block;font-size:14px;margin-top:3px;letter-spacing:.08em;font-weight:500}
+.auth-card{background:var(--qt-panel);padding:44px clamp(36px,5.5vw,88px);display:flex;flex-direction:column;justify-content:center;box-sizing:border-box;min-width:0}
+.card-title{font-size:32px;margin:0;line-height:1.4;letter-spacing:.02em;color:var(--qt-ink)}
+.card-subtitle{margin:9px 0 30px;font-size:14px;color:var(--qt-muted);line-height:1.6}
+.auth-card :deep(.el-form-item__label){color:var(--qt-ink);font-weight:600}
+.auth-card :deep(.el-input__wrapper),.auth-card :deep(.van-field){border-radius:13px;background:var(--qt-field);box-shadow:inset 0 0 0 1px var(--qt-line);min-height:50px;padding:0 15px}
+.auth-card :deep(.el-input__wrapper.is-focus),.auth-card :deep(.van-field:focus-within){box-shadow:inset 0 0 0 1.5px #627af0,0 0 0 3px #607efd20}
+.auth-card :deep(input),.auth-card :deep(.van-field__label){color:var(--qt-ink);font-size:15px}
+.auth-card :deep(.van-cell-group){margin:0;background:none;overflow:visible}
+.auth-card :deep(.van-cell-group:after),.auth-card :deep(.van-cell:after){display:none}
+.auth-card :deep(.van-field){margin-bottom:16px;padding:14px;box-sizing:border-box;align-items:baseline}
+.auth-card .submit-btn{width:100%;border:0;border-radius:14px;background:linear-gradient(112deg,#4966e5,#3048ba);font-size:16px;font-weight:600;color:white;height:50px;letter-spacing:.1em;box-shadow:0 8px 18px #354fc325}
+.submit-btn:hover{filter:brightness(1.07)}
+.submit-item,.submit-row{margin:22px 0 0}
+.forgot-row{display:flex;justify-content:flex-end;margin-top:-6px}
+.auth-switch{display:flex;align-items:center;justify-content:center;gap:5px;margin-top:24px;font-size:14px;color:var(--qt-muted)}
+.switch-link,.forgot-link{border:0;background:transparent;color:var(--qt-action);padding:5px 0;font-size:14px;cursor:pointer}
+.auth-page.qt-mobile{display:flex;flex-direction:column;background:var(--qt-panel);padding:0}
+.header{height:clamp(205px,37svh,380px);background-position:center 53%;flex:none}
+.header .logo-row{padding:calc(20px + env(safe-area-inset-top)) 7%;background:linear-gradient(#e5e3ffbf,transparent)}
+.header+.auth-card{margin-top:-26px;position:relative;border-radius:28px 28px 0 0;flex:1;padding:30px max(7%,calc((100% - 420px)/2)) calc(26px + env(safe-area-inset-bottom));justify-content:flex-start}
+.header+.auth-card .card-title{font-size:26px}
+.header+.auth-card .card-subtitle{margin-bottom:22px}
+.header .logo-img{width:46px;height:46px}
+.header .app-name{font-size:24px}
+.header .logo-row span{font-size:12px}
+@media(max-width:760px){
+  .auth-page{padding:0;display:block;background:var(--qt-panel)}
+  .auth-content{display:block;width:100%;box-shadow:none;border-radius:0}
+  .brand-section{height:clamp(205px,34svh,320px)}
+  .brand-inner{padding:24px}
+  .logo-img{width:46px;height:46px}.app-name{font-size:24px}.logo-row span{font-size:12px}
+  .auth-card{position:relative;margin-top:-24px;border-radius:26px 26px 0 0;padding:30px 7%}
+  .card-title{font-size:26px}.card-subtitle{margin-bottom:20px}
+}
+@media(max-height:610px){.header{height:165px}.header .logo-row{padding-top:12px}.header+.auth-card{padding-top:20px}}

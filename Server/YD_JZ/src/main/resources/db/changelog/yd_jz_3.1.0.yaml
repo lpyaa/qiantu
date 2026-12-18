@@ -1,0 +1,22 @@
+databaseChangeLog:
+  - changeSet:
+      id: 3.1.0-decision-square
+      author: codex
+      changes:
+        - sql:
+            dbms: mysql
+            sql: |
+              CREATE TABLE IF NOT EXISTS decision_member (
+                id VARCHAR(64) PRIMARY KEY,
+                nickname VARCHAR(24) NOT NULL,
+                created_at BIGINT NOT NULL
+              ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+              CREATE TABLE IF NOT EXISTS decision_post (
+                id VARCHAR(36) PRIMARY KEY,
+                owner VARCHAR(64) NOT NULL,
+                draft BOOLEAN NOT NULL,
+                created_at BIGINT NOT NULL,
+                payload LONGTEXT NOT NULL,
+                INDEX idx_decision_created(created_at),
+                INDEX idx_decision_owner(owner)
+              ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

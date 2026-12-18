@@ -1,0 +1,25 @@
+databaseChangeLog:
+  - changeSet:
+      id: flow-financial-details-v1
+      author: easyaccounts
+      changes:
+        - addColumn:
+            tableName: flow
+            columns:
+              - column:
+                  name: financial_details
+                  type: text
+        - addColumn:
+            tableName: scheduled_flow_rule
+            columns:
+              - column:
+                  name: flow_template
+                  type: text
+  - changeSet:
+      id: flow-financial-note-v1
+      author: easyaccounts
+      changes:
+        - modifyDataType:
+            tableName: scheduled_flow_rule
+            columnName: note
+            newDataType: varchar(1000)

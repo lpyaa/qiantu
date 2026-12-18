@@ -1,0 +1,12 @@
+databaseChangeLog:
+  - changeSet:
+      id: 2.8.0-flow-occurred-at
+      author: codex
+      changes:
+        - addColumn:
+            tableName: flow
+            columns:
+              - column:
+                  name: occurred_at
+                  type: DATETIME
+                  remarks: "流水实际发生时间；旧数据为空时按 f_date 12:00 展示"

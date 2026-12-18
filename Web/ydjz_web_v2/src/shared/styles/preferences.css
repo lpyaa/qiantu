@@ -1,0 +1,52 @@
+html[data-paper] {
+  --theme-primary: var(--accent);
+  --color-transfer: var(--accent);
+  --el-color-primary: var(--accent);
+  --el-color-primary-light-3: color-mix(in srgb, var(--accent) 70%, var(--color-bg-card));
+  --el-color-primary-light-5: color-mix(in srgb, var(--accent) 50%, var(--color-bg-card));
+  --el-color-primary-light-7: color-mix(in srgb, var(--accent) 30%, var(--color-bg-card));
+  --el-color-primary-light-8: color-mix(in srgb, var(--accent) 20%, var(--color-bg-card));
+  --el-color-primary-light-9: var(--theme-primary-soft);
+  --el-color-primary-dark-2: var(--theme-primary-text);
+  --el-border-color: var(--color-border);
+  --el-border-color-light: var(--color-border-light);
+  --el-fill-color-light: var(--color-bg-container);
+  --van-primary-color: var(--accent);
+  --van-border-color: var(--color-border);
+  --van-background: var(--color-bg-container);
+  --van-background-2: var(--color-bg-card);
+  --color-transfer-bg: color-mix(in srgb, var(--accent) 13%, transparent);
+  --theme-primary-soft: color-mix(in srgb, var(--accent) 14%, var(--color-bg-card));
+  --wash: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+html[data-paper="mist"] body {
+  background-image: radial-gradient(ellipse at top left, var(--wash), transparent 62%), radial-gradient(ellipse at bottom right, var(--wash), transparent 52%);
+  background-attachment: fixed;
+}
+html[data-paper="dots"] body {
+  background-image: radial-gradient(circle, var(--wash) 1.4px, transparent 1.6px);
+  background-size: 18px 18px;
+}
+html[data-paper="grid"] body {
+  background-image: linear-gradient(var(--wash) 1px,transparent 1px),linear-gradient(90deg,var(--wash) 1px,transparent 1px);
+  background-size: 32px 32px;
+}
+
+/* 手机与桌面共用底色，具体页面只绘制内容层。 */
+html[data-paper="original"] body {
+  background-image: linear-gradient(
+    var(--color-bg-page) var(--wash-start, 135px),
+    var(--theme-primary-soft) var(--wash-peak, 188px),
+    var(--color-bg-page) max(460px, 58vh)
+  );
+  background-attachment: fixed;
+  background-repeat: no-repeat;
+}
+
+#app > [class*="-page"],
+#app > .van-config-provider > [class*="-page"],
+#app .home-layout > .page-content,
+#app .home-layout > .assistant-content,
+#app .main-content > [class*="-page"] {
+  background: transparent;
+}
