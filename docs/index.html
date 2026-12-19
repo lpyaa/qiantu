@@ -10,7 +10,7 @@
 </head>
 <body>
 <header><a class="brand" href="./"><img src="qiantu.svg" alt="" width="36" height="36">钱途</a>
-<nav><a href="#install">安装指南</a><a href="#help">常见问题</a><a href="https://github.com/lpyaa/qiantu-course">GitHub ↗</a></nav></header>
+<nav><a href="#install">安装指南</a><a href="#help">常见问题</a><a href="https://github.com/lpyaa/qiantu">GitHub ↗</a></nav></header>
 <main>
 <section class="hero">
 <div class="intro">
@@ -18,7 +18,7 @@
 <h1>钱途<span>。</span></h1>
 <h2>今天记一笔，明天多一点。</h2>
 <p>记下日常收支，看看今天还能花多少。<br>设好储蓄目标，把账本留在自己的电脑上。</p>
-<div class="actions"><a class="primary" href="https://github.com/lpyaa/qiantu-course/archive/refs/heads/main.zip"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>下载源码 ZIP</a><a href="#install">查看安装步骤 ↓</a></div>
+<div class="actions"><a class="primary" href="https://github.com/lpyaa/qiantu/archive/refs/heads/main.zip"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>下载源码 ZIP</a><a href="#install">查看安装步骤 ↓</a></div>
 </div></section>
 <section id="install">
 <div class="row"><div><div class="label">GET STARTED</div><h2>在电脑上安装</h2></div>
@@ -32,13 +32,13 @@
 </ol>
 </section>
 <section id="help"><div class="label">FAQ</div><h2>常见问题</h2>
-<details><summary>需要先配置 AI 吗？</summary><p>手动记账、预算和储蓄规划可以直接使用。要体验 AI 对话和辅助记账，可连接本地 Ollama 或兼容服务。外部模型可能接收相关账务内容。<a href="https://github.com/lpyaa/qiantu-course#ai">查看 AI 配置 ↗</a></p></details>
+<details><summary>需要先配置 AI 吗？</summary><p>手动记账、预算和储蓄规划可以直接使用。要体验 AI 对话和辅助记账，可连接本地 Ollama 或兼容服务。外部模型可能接收相关账务内容。<a href="https://github.com/lpyaa/qiantu#ai">查看 AI 配置 ↗</a></p></details>
 <details><summary>打开本机地址时出现 502 或无法连接怎么办？</summary><p>确认 Docker 正在运行，等待数据库和后端完成初始化。在项目目录运行 <code>docker compose ps -a</code> 检查状态。若 8090 已被占用，在 .env 另起一行加入 <code>WEB_PORT=8091</code>，重新运行脚本后访问 <a href="http://127.0.0.1:8091/">127.0.0.1:8091</a>。</p></details>
 <details><summary>关机后如何继续使用？数据会丢吗？</summary><p>启动 Docker 后，在原目录运行 <code>docker compose start</code>。数据保存在 Docker 卷里，请保留原目录名和 .env，定期备份。不要运行 <code>docker compose down -v</code>，它会删除数据卷。</p></details>
-<details><summary>手机能直接安装这个 ZIP 吗？</summary><p>ZIP 是电脑部署用的源码包。Android 客户端需要另行编译，并配置手机可访问的 HTTPS 后端。<a href="https://github.com/lpyaa/qiantu-course#android">查看构建说明 ↗</a></p></details>
+<details><summary>手机能直接安装这个 ZIP 吗？</summary><p>ZIP 是电脑部署用的源码包。Android 客户端需要另行编译，并配置手机可访问的 HTTPS 后端。<a href="https://github.com/lpyaa/qiantu#android">查看构建说明 ↗</a></p></details>
 </section>
 </main>
-<footer>钱途 · 基于 <a href="https://github.com/QingHeYang/EasyAccountsOpenSource">EasyAccounts</a> 开发 · 禁止商用<a href="https://github.com/lpyaa/qiantu-course/issues">反馈问题 ↗</a></footer>
+<footer>钱途 · 基于 <a href="https://github.com/QingHeYang/EasyAccountsOpenSource">EasyAccounts</a> 开发 · 禁止商用<a href="https://github.com/lpyaa/qiantu/issues">反馈问题 ↗</a></footer>
 <script src="install.js"></script>
 </body></html>
 

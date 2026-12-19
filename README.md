@@ -1,8 +1,8 @@
-<a href="https://lpyaa.github.io/qiantu-course/"><img width="100%" src="docs/cover.png" alt="钱途 · AI 个性化财务管家｜今天记一笔，明天多一点。"></a>
+<a href="https://lpyaa.github.io/qiantu/"><img width="100%" src="docs/cover.png" alt="钱途 · AI 个性化财务管家｜今天记一笔，明天多一点。"></a>
 
 <div align="center">
 
-**[🌅 打开安装指南](https://lpyaa.github.io/qiantu-course/)**　 · 　**[📦 下载源码 ZIP](https://github.com/lpyaa/qiantu-course/archive/refs/heads/main.zip)**　 · 　[反馈问题](https://github.com/lpyaa/qiantu-course/issues)
+**[🌅 打开安装指南](https://lpyaa.github.io/qiantu/)**　 · 　**[📦 下载源码 ZIP](https://github.com/lpyaa/qiantu/archive/refs/heads/main.zip)**　 · 　[反馈问题](https://github.com/lpyaa/qiantu/issues)
 
 ![Docker Compose](https://img.shields.io/badge/Docker-Compose%20v2-3456BC?logo=docker&logoColor=white) ![Vue](https://img.shields.io/badge/Vue-3-247D69?logo=vuedotjs&logoColor=white) ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-Java%2017-426739?logo=springboot&logoColor=white) ![Python](https://img.shields.io/badge/Python-AI%20%2B%20OCR-7851A9?logo=python&logoColor=white)
 
@@ -41,11 +41,11 @@
 
 ## 🚀 从下载到第一笔账
 
-> **第一次使用？** [按你的操作系统查看图文指南 →](https://lpyaa.github.io/qiantu-course/#install)  
+> **第一次使用？** [按你的操作系统查看图文指南 →](https://lpyaa.github.io/qiantu/#install)  
 > 基础记账无需模型密钥。首次启动要联网下载依赖，请预留几分钟或更长时间。
 
 1. 安装并启动 [Docker Desktop](https://www.docker.com/products/docker-desktop/)，Windows 请选择 Linux 容器。Linux 也可使用 Docker Engine 和 Compose v2。
-2. [下载 ZIP](https://github.com/lpyaa/qiantu-course/archive/refs/heads/main.zip) 并完整解压，进入包含 `compose.yaml` 的文件夹。
+2. [下载 ZIP](https://github.com/lpyaa/qiantu/archive/refs/heads/main.zip) 并完整解压，进入包含 `compose.yaml` 的文件夹。
 3. 按下表启动。脚本会生成本机专用的数据库密码，保存在 `.env` 中。
 
 | 操作系统 | 启动方式 |
@@ -60,8 +60,8 @@
 <summary><strong>使用 Git 获取源码或手动启动</strong></summary>
 
 ~~~sh
-git clone https://github.com/lpyaa/qiantu-course.git
-cd qiantu-course
+git clone https://github.com/lpyaa/qiantu.git
+cd qiantu
 ~~~
 
 可以按上表运行启动脚本。若需手动启动，请在项目根目录新建 `.env`，填写 `DB_PASSWORD=你的随机密码`，将示例替换为至少 32 位随机英文字母和数字。已有文件请保留原密码。
