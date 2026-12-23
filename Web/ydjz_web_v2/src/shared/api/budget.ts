@@ -63,6 +63,9 @@ export const budgetApi = {
   updateSettings(data: { config: BudgetConfig; categories: BudgetCategory[] }) { return getRequest().put<ApiResponse<{ config: BudgetConfig; categories: BudgetCategory[] }>>('/budget/settings', data).then(onBudgetSaved) },
   getPlans(params?: { start?: string; end?: string }) { return getRequest().get<ApiResponse<BudgetPlan[]>>('/budget/plans', { params }) },
   savePlan(data: BudgetPlan) { return getRequest().post<ApiResponse<BudgetPlan>>('/budget/plans', data).then(onBudgetSaved) },
+  saveInstallments(data: {name:string; total:string; firstDate:string; months:number}) {
+    return getRequest().post<ApiResponse<void>>('/budget/plans/installments', data).then(onBudgetSaved)
+  },
   deletePlan(id: number) { return getRequest().delete<ApiResponse<void>>(`/budget/plans/${id}`).then(onBudgetSaved) },
   getHistory(limit = 12) { return getRequest().get<ApiResponse<BudgetPeriodSnapshot[]>>('/budget/history', { params: { limit } }) },
 }

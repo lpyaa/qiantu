@@ -77,17 +77,17 @@ function receiveCoachPlan() {
   if (selected !== 'goals' && selected !== 'subscriptions' && selected !== 'scenarios') return
   tab.value = selected
   if (selected !== 'goals') return
-  const {coachMonthly,coachPurchase,coachEmergency,coachName,...rest}=window.history.state || {}
+  const {coachMonthly,coachPurchase,coachDeadline,coachEmergency,coachName,...rest}=window.history.state || {}
   const value=coachMonthly || coachPurchase || coachEmergency
   if (!Number.isSafeInteger(value) || value<=0) return
   window.history.replaceState(rest,'')
   goalCurrent.value=0
   goalTarget.value=value/100
-  goalName.value=coachName || (coachMonthly?'月度储蓄':coachEmergency?'应急金补足':'购买基金')
+  goalName.value=coachName || (coachMonthly?'月度储蓄':coachEmergency?'应急金补足':'购物储蓄')
   const now=new Date()
   const end=new Date(now.getFullYear(),now.getMonth()+2,0)
-  goalDeadline.value=coachMonthly ? [end.getFullYear(),String(end.getMonth()+1).padStart(2,'0'),end.getDate()].join('-') : ''
-  draftHint.value=coachEmergency?'已带入应急金缺口，请核对金额并选择截止日期。':coachMonthly?'已带入一个月的储蓄额，默认截止下月底。核对后创建。':'已带入商品原价，请填写目标名称和截止日。'
+  goalDeadline.value=coachMonthly ? [end.getFullYear(),String(end.getMonth()+1).padStart(2,'0'),end.getDate()].join('-') : coachPurchase && coachDeadline || ''
+  draftHint.value=coachEmergency?'已带入应急金缺口，请核对金额并选择截止日期。':coachMonthly?'已带入一个月的储蓄额，默认截止下月底。核对后创建。':goalDeadline.value?'已带入商品总价和预计攒够日期，请核对后创建。':'已带入商品总价，请填写目标名称和截止日。'
 }
 watch(()=>route.fullPath,receiveCoachPlan,{flush:'post'})
 async function addGoal() {

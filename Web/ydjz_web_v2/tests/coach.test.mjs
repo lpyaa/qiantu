@@ -14,7 +14,8 @@ test('金额精度与无效输入',()=>{
   for(const value of ['-1','0.001','1e3','abc']) assert.equal(simulate(500,0,0,2,cents(value)),null)
   assert.equal(simulate(500,0,0,0,0),null)
 })
-import {diagnose,monthlyPlan,comparePurchases} from '../src/shared/utils/coach.ts'
+import {diagnose,monthlyPlan} from '../src/shared/utils/coach.ts'
+import {comparePurchases,purchaseDefaults} from '../src/shared/utils/purchases.ts'
 test('跨月分析剔除转账与不统计项目，空月不拉低均值',()=>{
  const bill = (money,handle=1)=>({money,handle,tname:'餐饮'})
  const d = diagnose([{month:'12',flows:[]},{month:'01',flows:[bill('100'),bill('200',0)]},
@@ -40,8 +41,41 @@ test('必要支出与储蓄、生活预算分别判断缺口，未设预算也�
  assert.equal(monthlyPlan(0,80,60,null,null,30),null)
  assert.equal(monthlyPlan(100,80,60,null,-1,30),null)
 })
-test('三种购买方案只扣实际价格',()=>{
- assert.deepEqual(comparePurchases(1000,901,3).map(p=>[p.left,p.daily]),[[99,33],[550,183],[1000,333]])
+const compare=(opts={},price=120000)=>comparePurchases(price,{...purchaseDefaults(),...opts},'2028-01-31','2028-02-09')
+test('分期从今天开始，含手续费分到分，闰年短月后恢复首期日',()=>{
+ const [full,monthly,save]=compare({months:'3',fee:'10.01',useDays:'100'}).map(o=>o.plan)
+ assert.deepEqual(monthly.payments,[
+   {date:'2028-01-31',amount:40334},{date:'2028-02-29',amount:40334},{date:'2028-03-31',amount:40333}
+ ])
+ assert.deepEqual([full.total,monthly.total,save.total],[120000,121001,120000])
+ assert.deepEqual([full.dailyUse,monthly.dailyUse,save.dailyUse],[1200,1210,1200])
+ assert.deepEqual([monthly.todayCost,monthly.monthCost,monthly.cycleCost],[40334,40334,40334])
+ assert.equal(simulate(100000,0,10000,10,monthly.cycleCost).after,49666)
+ for(let n=2;n<=120;n++){
+   const p=compare({months:String(n)},1234567)[1].plan
+   assert.equal(p.total,1234567)
+   assert.equal(p.payments.length,n)
+   assert.ok(p.payments.every(({amount})=>amount>0 && Math.abs(amount-1234567/n)<1))
+ }
+})
+test('先攒再买在预计付款日才占预算，跨月且同预算周期时区分存款与付款',()=>{
+ const p=compare({savingDays:'10'})[2].plan
+ assert.deepEqual([p.payments[0].date,p.todayCost,p.monthCost,p.monthReserve,p.cycleCost],['2028-02-09',0,0,12000,120000])
+ const position=spendingPosition(200000,50000,160000,50000,p.monthCost,p.monthReserve,p.cycleCost)
+ assert.deepEqual([position.afterPurchase,position.afterSaving,position.afterBudget],[150000,138000,-10000])
+ assert.equal(compare({savingDays:'11'})[2].plan.cycleCost,0)
+ const same=comparePurchases(120000,{...purchaseDefaults(),savingDays:'10'},'2028-01-01','2028-01-06')[2].plan
+ assert.deepEqual([same.monthCost,same.monthReserve,same.cycleCost],[120000,0,0])
+})
+test('试算拒绝无效期限及金额，按天分摊不改变实际付款',()=>{
+ for(const months of ['','1','1.5','121','1e2','-3'])assert.equal(compare({months})[1].plan,null)
+ for(const fee of ['-1','x','1.001'])assert.equal(compare({fee})[1].plan,null)
+ for(const savingDays of ['','-5','1','2.1','3651'])assert.equal(compare({savingDays})[2].plan,null)
+ assert.equal(compare({},5)[1].plan,null)
+ assert.equal(compare({},0).length,0)
+ const p=compare({useDays:'0'})[1].plan
+ assert.equal(p.dailyUse,null)
+ assert.deepEqual(p.payments,compare({useDays:'15'})[1].plan.payments)
 })
 test('连续有支出的分类按月均金额排序，不把偶发大额当成习惯',()=>{
  const months = [1,2,3].map(n=>({month:String(n),flows:[{handle:1,money:String(n*100),tname:'餐饮'}]}))
@@ -107,7 +141,7 @@ test('未设预算可以分析结余和消费，不显示超支',()=>{
   const p=spendingPosition(800000,450000,null,450000,50000)
   assert.equal(p.afterPurchase,300000)
   assert.equal(p.afterBudget,null)
-  assert.equal(comparePurchases(null,50000,10)[0].left,null)
+  assert.equal(compare({},50000)[0].plan.monthCost,50000)
 })
 test('额外收入只影响结余变化',()=>{
   assert.deepEqual(forecastScenario(200000,10000,30000),{expense:230000,balanceChange:-20000})

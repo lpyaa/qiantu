@@ -19,6 +19,11 @@ public class BudgetController {
     @PutMapping("/settings") public BaseDto<BudgetSettingsDto> updateSettings(@RequestBody BudgetSettingsDto dto) { BaseDto<BudgetSettingsDto> r=BaseDto.setSuccessBean(); r.setData(service.updateSettings(dto)); return r; }
     @GetMapping("/plans") public BaseDto<java.util.List<BudgetPlannedExpenseDto>> plans(@RequestParam(required = false) String start, @RequestParam(required = false) String end) { BaseDto<java.util.List<BudgetPlannedExpenseDto>> r=BaseDto.setSuccessBean(); r.setData(service.getPlans(start, end)); return r; }
     @PostMapping("/plans") public BaseDto<BudgetPlannedExpenseDto> savePlan(@RequestBody BudgetPlannedExpenseDto dto) { BaseDto<BudgetPlannedExpenseDto> r=BaseDto.setSuccessBean(); r.setData(service.savePlan(dto)); return r; }
+    @PostMapping("/plans/installments")
+    public BaseDto<Void> saveInstallments(@RequestBody BudgetService.Installments request) {
+        service.saveInstallments(request);
+        return BaseDto.setSuccessBean();
+    }
     @DeleteMapping("/plans/{id}") public BaseDto<Void> deletePlan(@PathVariable long id) { service.deletePlan(id); return BaseDto.setSuccessBean(); }
     @GetMapping("/history") public BaseDto<java.util.List<BudgetPeriodSnapshotDto>> history(@RequestParam(defaultValue = "12") int limit) { BaseDto<java.util.List<BudgetPeriodSnapshotDto>> r=BaseDto.setSuccessBean(); r.setData(service.history(limit)); return r; }
 }

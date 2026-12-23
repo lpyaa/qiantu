@@ -96,14 +96,6 @@ export function monthlyPlan(income:number, reserve:number, floor:number, average
   }
 }
 
-export function comparePurchases(before:number|null,price:number,days:number) {
-  return [price,Math.floor(price/2),0].map((cost,i)=>{
-    const left = before == null ? null : before-cost
-    return {label:['按原价买','改选半价款','本期不买'][i],cost,left,daily:left == null ? null : Math.max(0,Math.floor(left/days))}
-  })
-}
-
-
 export function suggestedStep(text:string, choices:string[]) {
   const lines = text.trim().split(/\r?\n/).map(line=>line.replace(/\*/g,'').trim()).filter(Boolean)
   const labels = lines.filter(line=>/^建议下一步[：:]/.test(line))
@@ -164,14 +156,14 @@ export function categoryPlan(history:{count:number;budgetSpending:Map<string,num
 }
 
 
-export function spendingPosition(income:number, expense:number, budget:number|null, counted:number, purchase=0, saving=0) {
+export function spendingPosition(income:number, expense:number, budget:number|null, counted:number, purchase=0, saving=0, cycleCost=purchase) {
   const balance = income - expense
   return {
     balance,
     afterPurchase: balance - purchase,
     afterSaving: balance - purchase - saving,
     budgetLeft: budget == null ? null : budget - counted,
-    afterBudget: budget == null ? null : budget - counted - purchase,
+    afterBudget: budget == null ? null : budget - counted - cycleCost,
   }
 }
 

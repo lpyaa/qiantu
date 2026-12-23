@@ -29,7 +29,7 @@ try{
 for(const width of [340,1080]){
 const root=document.querySelector('#fixture')
 root.style.width=width+'px'
-let n=0, writes=[], plans=[]
+let n=0, writes=[], plans=[], batches=[]
 const ok=data=>({data:{code:0,data}})
 homeApi.getHomeInfoByYear=async()=>ok({accounts:[
  {id:1,accountName:'现金',accountAsset:'8100',exemptAsset:'100',accountType:0},
@@ -45,6 +45,7 @@ budgetApi.getInsights=async()=>ok({cycleStart:currentMonth+'-01',cycleEnd:curren
 budgetApi.updateConfig=async config=>{writes.push(config);return ok(config)}
 budgetApi.getPlans=async()=>ok(plans)
 budgetApi.savePlan=async plan=>{plans.push(plan);return ok(plan)}
+budgetApi.saveInstallments=async body=>{batches.push(body);return ok(null)}
 const tick=()=>new Promise(resolve=>setTimeout(resolve,40))
 const today=new Date()
 const currentMonth=today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0')
@@ -96,7 +97,7 @@ await click('预览分类预算调整');await click('确认应用分类预算');
 if(categoryWrites.length!==1||categoryList.length!==4||categoryList.find(c=>c.typeId===4).amount!=='100.00'||categoryList.find(c=>c.typeId===1).amount!=='1200.00'||writes.length)throw Error('category save')
 check('本期还可花');check('¥1000.00');check('¥100.00')
 await click('按规划试算');await enter(0,1200);check('−¥200.00');check('账本总预算未变')
-if(root.querySelectorAll('.tile .choices article').length!==3)throw Error('purchase cards')
+if(root.querySelectorAll('.tile .choices button').length!==3)throw Error('purchase cards')
 await click('改用账本预算');check('¥300.00')
 await click('月度规划')
 if(writes.length||plans.length)throw Error('trial wrote to ledger')
@@ -128,9 +129,41 @@ await click('预览总预算 →');check('确认修改总预算');await click('�
 if(writes.length)throw Error('cancel')
 await click('预览总预算');await click('确认修改总预算');await tick()
 if(writes.length!==1||writes[0].amount!=='2100.00'||writes[0].startDay!==1)throw Error('budget')
-await click('按规划试算');await enter(0,1200);check('−¥200.00');check('改选半价款');check('¥400.00')
+await click('按规划试算');await enter(0,1200);check('−¥200.00');check('按月分期');check('先攒再买')
+const field=async(label,value)=>{
+ const el=root.querySelector('input[aria-label="'+label+'"]')
+ el.value=value;el.dispatchEvent(new Event('input'));await nextTick()
+}
+await click('按月分期');check('¥800.00');check('¥6800.00')
+if(root.querySelector('.pay-link'))throw Error('full payment offered during installments')
+await field('分期月数','0');check('请输入 2 至 120')
+if(root.querySelector('.actions,.ask'))throw Error('invalid installment allowed')
+await field('分期月数','4');await field('总手续费','12');await field('预计使用天数','100')
+check('¥303.00');check('日均约 ¥12.12');check('¥6697.00');check('¥697.00')
+if(root.querySelectorAll('.comparison li').length!==4)throw Error('payment schedule')
+let comparison
+window.fetch=async(url,opts)=>{
+ comparison=JSON.parse(JSON.parse(opts.body).summary)
+ return new Response('data: {"type":"delta","text":"建议下一步：预览待付计划"}\n\ndata: {"type":"done"}\n\n',{headers:{'Content-Type':'text/event-stream'}})
+}
+await click('请 AI 分析并建议下一步');await tick()
+window.fetch=original
+if(comparison?.选择!=='按月分期'||comparison.本期新增付款!=='¥303.00'||comparison.方案对比[1].总付款!=='¥1212.00')throw Error('purchase AI data')
+await click('预览待付计划 →')
+if(batches.length||plans.length)throw Error('automatic reservation')
+await field('分期月数','6')
+if(root.querySelector('.confirm')||root.querySelector('.ask .reply'))throw Error('stale confirmation')
+await click('预览分期待付计划');check('6 期合计')
+const title=root.querySelector('.confirm input')
+title.value='测试电脑';title.dispatchEvent(new Event('input'));await nextTick()
+await click('确认加入待付');await tick();check('6 期待付计划')
+if(batches.length!==1||batches[0].total!=='1212.00'||batches[0].months!==6||plans.length)throw Error('installment batch')
+await enter(0,1200);await click('先攒再买');await field('攒钱天数','60')
+check('¥20.00');check('攒够 ¥1200.00')
+if(root.querySelector('.pay-link,.actions'))throw Error('savings charged as purchase')
+await click('一次付清')
 async function reserve(){
- await click('计划购买半价款')
+ await click('计划一次付清')
  const input=root.querySelector('.confirm input')
  input.value='测试耳机';input.dispatchEvent(new Event('input'));await nextTick()
  await click('确认加入待付');await tick()
@@ -138,8 +171,8 @@ async function reserve(){
 await reserve()
 check('已预留')
 await enter(0,1200);await reserve();check('请勿重复添加')
-if(plans.length!==1||plans[0].amount!=='600.00')throw Error('plan')
-await click('清空试算');check('输入消费金额')
+if(plans.length!==1||plans[0].amount!=='1200.00')throw Error('plan')
+await click('清空试算');check('输入商品总价')
 await click('理财助手');await tick()
 const change=async(el,val)=>{el.value=val;el.dispatchEvent(new Event(el.tagName==='SELECT'?'change':'input'));await nextTick()}
 const inputs=root.querySelectorAll('.invest input')
@@ -315,10 +348,11 @@ await router.push('/planner?tab=goals')
 const goalApp=createApp(Planner)
 goalApp.use(router)
 const oldState=window.history.state
-window.history.replaceState({coachPurchase:120000},'')
+window.history.replaceState({coachPurchase:120000,coachDeadline:'2028-03-05'},'')
 goalApp.mount(root)
 await tick()
 if(root.querySelector('input[placeholder="目标金额"]')?.value!=='1200')throw Error('goal prefill')
+if(root.querySelector('input[type=date]')?.value!=='2028-03-05')throw Error('goal deadline')
 window.history.replaceState(oldState,'')
 goalApp.unmount()
 }

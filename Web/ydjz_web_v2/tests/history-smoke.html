@@ -46,12 +46,12 @@ try{
  goals.value=[{id:'g',name:'旅行',target:10000,current:3000,deadline:'2027-07-17'}]
  for(const width of [340,1080]){
  root.style.width=width+'px'
- const app=createApp({render:()=>h(GoalImpact,{options:[{label:'原价',cost:300000},{label:'半价',cost:150000},{label:'不买',cost:0}]})})
+ const app=createApp({render:()=>h(GoalImpact,{options:[{label:'一次付清',cost:300000,active:false},{label:'分期首期',cost:150000,active:true}]})})
  app.mount(root);await nextTick()
  const change=(el,value,event)=>{el.value=value;el.dispatchEvent(new Event(event))}
  const source=root.querySelectorAll('select')[1]
  change(root.querySelector('input'),'1000','input');change(source,'all','change');await nextTick()
- check(root.innerText.includes('推迟 3 个月')&&root.innerText.includes('推迟 2 个月'),'draw')
+ check(root.innerText.includes('推迟 3 个月')&&root.innerText.includes('推迟 2 个月')&&root.innerText.includes('分期首期付款后目标剩余 ¥1500.00'),'draw')
  change(source,'reduce','change');await nextTick()
  change(root.querySelector('input'),'1000','input');await nextTick()
  check(root.innerText.includes('推迟 1 个月')&&goals.value[0].current===3000,'reduce')

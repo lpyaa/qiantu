@@ -209,6 +209,37 @@ public class BudgetService {
         return dto;
     }
 
+    public record Installments(String name, BigDecimal total, LocalDate firstDate, int months) {}
+
+    /** 一次确认写入全部待付。按首期日逐月推算，短月取月末，余下的分依次补到前几期。 */
+    @Transactional(rollbackFor = Exception.class)
+    public void saveInstallments(Installments request) {
+        if (request == null || request.name() == null || request.name().isBlank() || request.name().length() > 40
+                || request.months() < 2 || request.months() > 120 || request.firstDate() == null
+                || request.firstDate().isBefore(LocalDate.now()) || request.firstDate().isAfter(LocalDate.now().plusMonths(1))
+                || request.total() == null || request.total().scale() > 2
+                || request.total().compareTo(BigDecimal.valueOf(request.months(), 2)) < 0
+                || request.total().compareTo(new BigDecimal("200000000000")) >= 0) {
+            throw new BusinessException(ErrorCode.PARAM_INVALID, "请核对分期名称、首期日期、期数和含费总额");
+        }
+        String name = request.name().trim();
+        int months = request.months();
+        long cents = request.total().movePointRight(2).longValueExact();
+        var first = Date.valueOf(request.firstDate());
+        var existing = jdbc.queryForList("SELECT id FROM budget_planned_expense WHERE due_date=? AND name=? FOR UPDATE",
+                Long.class, first, name + "（1/" + months + "期）");
+        if (!existing.isEmpty()) {
+            throw new BusinessException(ErrorCode.PARAM_INVALID, "已有同名同日的分期计划，请勿重复添加");
+        }
+        List<Object[]> rows = new ArrayList<>();
+        for (int i = 0; i < months; i++) {
+            String title = name + "（" + (i + 1) + "/" + months + "期）";
+            long amount = cents / months + (i < cents % months ? 1 : 0);
+            rows.add(new Object[]{title, BigDecimal.valueOf(amount, 2), Date.valueOf(request.firstDate().plusMonths(i))});
+        }
+        jdbc.batchUpdate("INSERT INTO budget_planned_expense(name,amount,due_date,completed,created_at) VALUES(?,?,?,FALSE,NOW())", rows);
+    }
+
     @Transactional(rollbackFor = Exception.class)
     public void deletePlan(long id) {
         if (jdbc.update("DELETE FROM budget_planned_expense WHERE id=? AND flow_id IS NULL", id) == 0) throw new BusinessException(ErrorCode.PARAM_INVALID, "计划不存在或已关联流水，请刷新");

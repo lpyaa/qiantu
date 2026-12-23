@@ -6,6 +6,9 @@ import { isEmergencyGoal, monthlyNeed, type SavingsGoal } from '@shared/utils/in
 import CycleForecast from './CycleForecast.vue'
 import InvestmentAssistant from './finance/InvestmentAssistant.vue'
 import GoalImpact from './GoalImpact.vue'
+import PurchaseComparison from './PurchaseComparison.vue'
+import { comparePurchases, purchaseDefaults, type PurchaseMode } from '../utils/purchases'
+import { dateKey } from '../utils/audit'
 import MonthlyTracking from './MonthlyTracking.vue'
 import PurchaseEntry from './PurchaseEntry.vue'
 import type {MonthlyRecord} from '@shared/stores/planning'
@@ -13,7 +16,7 @@ import MonthlyAdvice from './MonthlyAdvice.vue'
 import CategoryPlan from './CategoryPlan.vue'
 import CoachActions from './CoachActions.vue'
 import CoachText from './CoachText.vue'
-import { Sparkles, Wallet, ChartNoAxesCombined, ShoppingBag, PiggyBank, Compass, ChevronDown, Scale, CalendarDays } from 'lucide-vue-next'
+import { Sparkles, Wallet, ChartNoAxesCombined, ShoppingBag, PiggyBank, Compass, ChevronDown, CalendarDays } from 'lucide-vue-next'
 import { budgetApi, type BudgetInsight, type BudgetSummary } from '@shared/api/budget'
 import { askCoach } from '@shared/api/financeReaderAI'
 import { goals as accountGoals, months as savedMonths, usePlanning, refreshPlanning, syncError, legacyGoals } from '@shared/stores/planning'
@@ -21,7 +24,7 @@ import { availableAccounts } from '@shared/utils/availableAccounts'
 import { homeApi } from '@shared/api/home'
 import { flowApi } from '@shared/api/flow'
 import { monthKey } from '@shared/utils/calendarMonth'
-import { cents, spendingPosition, simulate, diagnose, planHabits, monthlyPlan, comparePurchases, suggestedStep } from '@shared/utils/coach'
+import { cents, spendingPosition, simulate, diagnose, planHabits, monthlyPlan, suggestedStep } from '@shared/utils/coach'
 
 import type {Shortcut} from '@shared/services/chat/ledgerAdvice'
 const props = defineProps<{budget?: BudgetSummary;shortcut?:Shortcut}>()
@@ -32,7 +35,7 @@ watch(tab,()=>{figuresOpen.value=false})
 const headings=[
   {icon:ChartNoAxesCombined,title:'这个月，钱花在哪了？'},
   {icon:PiggyBank,title:'下个月，想存下多少？'},
-  {icon:ShoppingBag,title:'买下它，还剩多少？'},
+  {icon:ShoppingBag,title:'这笔消费，怎么付合适？'},
   {icon:Compass,title:'先留好生活费，再看闲钱'}
 ]
 function percent(value:number,total:number){
@@ -62,14 +65,29 @@ watch(() => props.budget, async (b, _, cleanup) => {
     if (!stale) current.value = diagnose([{month,flows}]).rows[0]
   } catch { if (!stale) currentError.value = true }
 }, {immediate:true})
+const buy = ref(''), save = ref(''), limit = ref('')
+const mode = ref<PurchaseMode>('full')
+const settings = ref(purchaseDefaults())
+function resetPurchase() {
+  buy.value = save.value = ''
+  mode.value = 'full'
+  settings.value = purchaseDefaults()
+}
 const validPurchase = computed(() => [cents(buy.value), cents(save.value)].every(v => Number.isSafeInteger(v) && v>=0))
+const choices = computed(() => props.budget && validPurchase.value
+  ? comparePurchases(cents(buy.value),settings.value,dateKey(new Date()),props.budget.cycleEnd) : [])
+const selected = computed(() => choices.value.find(o=>o.mode===mode.value))
+const purchase = computed(() => tab.value===2 ? selected.value?.plan : null)
+const goalLink = computed(() => ({ path:'/planner',query:{tab:'goals'},state:{
+  coachPurchase:cents(buy.value),coachDeadline:mode.value==='save'?purchase.value?.payments[0].date:undefined
+}}))
 const position = computed(() => {
   const b = props.budget, row = current.value
   if (!b || !row) return null
   return spendingPosition(row.income,row.expense,b.configured ? cents(b.budget) : null,cents(b.spent),
-    tab.value===2 && validPurchase.value ? cents(buy.value) : 0, tab.value===2 && validPurchase.value ? cents(save.value) : 0)
+    purchase.value?.monthCost ?? 0, purchase.value ? cents(save.value)+purchase.value.monthReserve : 0,
+    purchase.value?.cycleCost ?? 0)
 })
-const buy = ref(''), save = ref(''), limit = ref('')
 const question = ref(''), answer = ref(''), error = ref(''), busy = ref(false)
 const insight = ref<BudgetInsight>()
 const savedGoals = ref(0)
@@ -99,7 +117,8 @@ watch(() => props.budget, async (b, old, cleanup) => {
   if (old && (b.cycleStart !== old.cycleStart || b.cycleEnd !== old.cycleEnd)) {
     endTrial()
     draftBudget.value = ''
-    buy.value = save.value = limit.value = ''
+    resetPurchase()
+    limit.value = ''
   }
   loadGoals()
   if (b.mode !== 'BUDGET') return
@@ -120,12 +139,12 @@ const cap = computed(() => trialCap.value ?? cents(props.budget?.configured ? pr
 const result = computed(() => {
   const b = props.budget
   if (!b || (trialCap.value==null && !b.configured && !(cap.value > 0))) return null
-  return simulate(cap.value,cents(b.spent),cents(b.planned),b.remainingDays,tab.value===2 ? cents(buy.value) : 0)
+  return simulate(cap.value,cents(b.spent),cents(b.planned),b.remainingDays,purchase.value?.cycleCost ?? 0)
 })
 const outlook = computed(() => {
   const b = props.budget
   if (!b || !result.value || !insight.value || cents(b.spent) <= 0) return null
-  return cap.value - cents(insight.value.forecast) - (tab.value===2 ? cents(buy.value) : 0)
+  return cap.value - cents(insight.value.forecast) - (purchase.value?.cycleCost ?? 0)
 })
 usePlanning()
 watch(accountGoals,loadGoals,{immediate:true})
@@ -177,8 +196,8 @@ const preview=computed(()=>{
   return simulate(chosenBudget.value,cents(b.spent),cents(b.planned),b.remainingDays,0)
 })
 const goalImpact=ref<InstanceType<typeof GoalImpact>>()
-const options = computed(() => validPurchase.value && cents(buy.value)>0
-  ? comparePurchases(result.value?.before ?? null,cents(buy.value),props.budget.remainingDays) : [])
+const goalOptions = computed(() => choices.value.flatMap(o=>o.plan && o.mode!=='save'
+  ? [{label:o.mode==='monthly'?'分期首期':o.label,cost:o.plan.todayCost,active:o.mode===mode.value}] : []))
 const receipt = ref('')
 const categories=ref<InstanceType<typeof CategoryPlan>>()
 const trackingDraft=computed<MonthlyRecord|undefined>(()=>{
@@ -199,7 +218,7 @@ const habits = computed(()=>planHabits(history.value?.rows || [],current.value))
 const lowMonth = computed(()=>history.value?.rows.find(r=>r.income===history.value.stressIncome)?.month)
 function afterSave(message:string) {
   receipt.value=message
-  buy.value=save.value=''
+  resetPurchase()
   reset()
 }
 const sameLimit = computed(()=>props.budget?.configured && chosenBudget.value===cents(props.budget.budget))
@@ -220,13 +239,13 @@ function reviewPlan() {
 const prompts = [
   ['结余变化是收入、消费次数还是单笔金额造成的？','哪些月份入不敷出？','怎样判断是偶发支出还是习惯变化？'],
   [],
-  ['现在买还是推迟买？','换便宜款有什么代价？','怎样避免本期超支？','结合选定储蓄目标和付款来源，比较三种方案的达标日期、推迟时间与补足办法。']
+  ['一次付清、分期和先攒再买，哪种更适合我？','分期比一次付清多花多少？','本月能攒够吗？','这次付款会让储蓄目标推迟多久？']
 ]
 watch(tab,t=>{ if(t!==2)endTrial(); question.value = ''; reset() })
 function applyPlan() {
   if (!preview.value) return
   trialCap.value=chosenBudget.value
-  save.value=buy.value=''
+  resetPurchase()
   tab.value = 2
 }
 const budgetAction = ref<InstanceType<typeof CoachActions>>()
@@ -240,10 +259,9 @@ const steps = computed(()=>{
     return list
   }
   const list=['调整消费金额']
-  if (options.value.length) {
+  if (purchase.value) {
     list.push('建立攒钱目标')
-    if (result.value && options.value[0].left>=0) list.push('预览原价计划')
-    if (result.value && options.value[1].left>=0 && options.value[1].cost>0) list.push('预览半价计划')
+    if (mode.value!=='save' && result.value && result.value.after>=0) list.push('预览待付计划')
   }
   return list
 })
@@ -262,7 +280,7 @@ watch(()=>props.shortcut,item=>{
   if(item.reviewDraft)fromReview(item.reviewDraft)
   if(item.kind==='budget'&&item.amount>0)draftBudget.value=yuan(item.amount)
   if(item.kind==='savings'&&item.amount>0)target.value=yuan(item.amount)
-  if(item.kind==='purchase'){endTrial();buy.value=item.amount>0?yuan(item.amount):''}
+  if(item.kind==='purchase'){endTrial();resetPurchase();buy.value=item.amount>0?yuan(item.amount):''}
   if(item.amount>0)receipt.value='已带入 '+money(item.amount)+'，请核对后再确认。'
   emit('consumed')
 },{immediate:true})
@@ -274,7 +292,7 @@ function takeStep(step:string) {
     if (budgetDetails.value) budgetDetails.value.open=true
     return budgetAction.value?.preview()
   }
-  if (step==='预览原价计划' || step==='预览半价计划') return purchaseAction.value?.preview(step==='预览半价计划')
+  if (step==='预览待付计划') return purchaseAction.value?.preview()
   panel.value?.scrollIntoView({block:'start'})
   if (step.startsWith('调整')) panel.value?.querySelector<HTMLInputElement>('.fields input')?.focus()
 }
@@ -316,18 +334,29 @@ const summary = computed(() => {
     }
     return JSON.stringify(input)
   }
-  if (!validPurchase.value || (!r && !actual)) return ''
+  const p = purchase.value
+  if (!p || (!r && !actual)) return ''
   return JSON.stringify({
+    选择:selected.value.label,商品总价:money(cents(buy.value)),含费合计:money(p.total),
+    说明:'首期今天支付。分期按月付款，后续仍需支付。先攒再买在攒够当日付清，攒钱不扣预算。日均使用成本不代表每日付款。',
     储蓄目标影响:goalImpact.value?.facts,
-    预计购买后可用账户合计:liquid.value==null?null:money(liquid.value-cents(buy.value)),
-    本月与预算:actual,购买后本月结余:actual?money(position.value.afterPurchase):null,
-    购买并预留储蓄后本月余量:actual?money(position.value.afterSaving):null,
+    今日付款后可用账户合计:liquid.value==null?null:money(liquid.value-p.todayCost),
+    本月与预算:actual,本月付款后结余:actual?money(position.value.afterPurchase):null,
+    扣除本月攒钱和额外储蓄后余量:actual?money(position.value.afterSaving):null,
     历史月均结余:d?.months ? money(d.income-d.expense) : null,
-    方案对比:options.value.map(o=>({选择:o.label,价格:money(o.cost),预留待付后预算余量:r?money(o.left):null,每天上限:r?money(o.daily):null,
-      按原消费速度预计期末余量:outlook.value===null?'未知':money(outlook.value+cents(buy.value)-o.cost)})),
+    预计使用天数:p.dailyUse==null?null:Number(settings.value.useDays),
+    方案对比:choices.value.flatMap(({label,mode,plan:q})=>q ? [{
+      方式:label,总付款:money(q.total),手续费:money(q.total-cents(buy.value)),付款次数:q.payments.length,
+      今日付款:money(q.todayCost),本月付款:money(q.monthCost),本期付款:money(q.cycleCost),
+      最后付款日:q.payments[q.payments.length-1].date,本月另留攒钱款:money(q.monthReserve),
+      攒钱天数:mode==='save'?Number(settings.value.savingDays):undefined,
+      日均使用成本:q.dailyUse==null?null:money(q.dailyUse),
+      预留待付后预算余量:r?money(r.before-q.cycleCost):null,
+      按原消费速度预计期末余量:outlook.value===null?'未知':money(outlook.value+p.cycleCost-q.cycleCost)
+    }] : []),
     周期:[b.cycleStart,b.cycleEnd],含今天剩余天数:b.remainingDays,
     试算预算:r?money(cap.value):null,临时上限:trialCap.value!=null||!b.configured,已花:money(cents(b.spent)),待付计划:money(cents(b.planned)),
-    新增消费:money(cents(buy.value)),额外储蓄:money(cents(save.value)),
+    本期新增付款:money(p.cycleCost),额外储蓄:money(cents(save.value)),
     试算前日均上限:r?money(r.dailyBefore):null,试算后日均上限:r?money(r.dailyAfter):null,预留待付后预算余量:r?money(r.after):null,
     按当前速度预计期末预算余量:outlook.value === null ? '未知' : money(outlook.value),
     主要支出:insight.value?.categories?.slice(0,4).map(c => [c.name.slice(0,40),money(cents(c.amount))])
@@ -572,65 +601,54 @@ const portions=computed(()=>plan.value?[
       </div>
       <div class="fields">
         <label v-if="trialCap==null && !budget.configured">本期临时预算（选填）<input v-model="limit" inputmode="decimal" maxlength="14" placeholder="含已花金额"/></label>
-        <label>新增消费（元）<input v-model="buy" inputmode="decimal" maxlength="14" placeholder="0.00"/></label>
+        <label>商品总价（元）<input v-model="buy" inputmode="decimal" maxlength="14" placeholder="0.00"/></label>
         <label>额外储蓄（元）<input v-model="save" inputmode="decimal" maxlength="14" placeholder="0.00"/></label>
       </div>
       <div v-if="goals.length" class="row">带入目标月均所需
         <button v-for="(g,i) in goals" :key="i" class="soft" @click="save=(g.amount/100).toFixed(2)">{{ g.name }} · {{ money(g.amount) }}</button>
       </div>
-      </section>
       <p v-if="!validPurchase" class="risk">消费和储蓄须为非负金额，最多两位小数。</p>
-      <template v-else>
+      <PurchaseComparison v-else-if="choices.length" v-model="mode" v-model:settings="settings"
+        :choices="choices" :available="result?.before ?? null"/>
+      <p v-else>输入商品总价，比较一次付清、按月分期和先攒再买，也可以按使用天数分摊成本。</p>
+      </section>
+      <template v-if="purchase">
         <section class="tile">
-        <strong><Wallet :size="18"/> 购买后的收支与预算</strong>
-        <div v-if="position" class="results">
-          <span>购买后本月结余<b :class="{risk:position.afterPurchase<0}">{{money(position.afterPurchase)}}</b></span>
-          <span>再预留储蓄后<b :class="{risk:position.afterSaving<0}">{{money(position.afterSaving)}}</b></span>
-        </div>
-        <small v-if="position">仅按已记收支试算，不含未来收入和待付。储蓄不占消费预算。</small>
-        <p v-if="position && goals.length">全部储蓄目标本月参考 {{money(goals.reduce((s,g)=>s+g.amount,0))}}，购买后按本月已记收支还差 {{money(Math.max(0,goals.reduce((s,g)=>s+g.amount,0)-position.afterPurchase))}}。仅供比较，未扣减预算或变更进度。</p>
-        <p v-if="liquid!=null">可用账户估算合计 {{money(liquid)}}，购买后 <b :class="{risk:liquid<cents(buy)}">{{money(liquid-cents(buy))}}</b>。</p>
-        <p v-else>暂无可用账户余额估算，请核对付款账户。</p>
-        <p v-if="budget.configured && position"  :class="{risk:position.afterBudget<0}">若本期购买并计入预算，{{position.afterBudget<0?'将超出账本预算':'账本预算还剩'}} {{money(Math.abs(position.afterBudget))}}。</p>
-        <template v-if="result">
-          <div class="results">
-            <span>原日均上限<b>{{ money(result.dailyBefore) }}</b></span>
-            <span>试算后日均<b>{{ money(result.dailyAfter) }}</b></span>
-            <span>预留待付后<b :class="{risk:result.after<0}">{{ money(result.after) }}</b></span>
+          <strong><Wallet :size="18"/> {{selected.label}} · 收支与预算</strong>
+          <p>今天付 {{money(purchase.todayCost)}}，本期计入预算 {{money(purchase.cycleCost)}}。</p>
+          <div v-if="position" class="results">
+            <span>{{mode==='save'?'本月付款后结余':'购买后本月结余'}}<b :class="{risk:position.afterPurchase<0}">{{money(position.afterPurchase)}}</b></span>
+            <span>再预留储蓄后<b :class="{risk:position.afterSaving<0}">{{money(position.afterSaving)}}</b></span>
           </div>
-          <small>已预留的支出请勿重复填写。</small>
-        </template>
-        <p v-else-if="limit.trim()" class="risk">临时预算须为正数，最多两位小数。</p>
-        <p v-else>未设预算，不判断是否超支。</p>
-        <details><summary>结余、账户和预算怎么算？</summary>
-          <p>结余按本月已记收支计算，不代表账户余额。可用账户按正余额资产账户估算，排除负债、冻结及按名称识别的投资和应急资金，未预留待付款。</p>
-          <p v-if="result">试算预算 {{ money(cap) }} − 预算内已花 {{ money(cents(budget.spent)) }} − 待付 {{ money(cents(budget.planned)) }} − 新增消费。</p>
-        </details>
-        </section>
-        <GoalImpact v-if="options.length" ref="goalImpact" :options="options"/>
-        <section v-if="options.length" class="tile">
-          <strong><Scale :size="19"/> 三种方案比一比</strong>
-          <div class="choices">
-            <article v-for="o in options" :key="o.label">
-              <b>{{o.label}}</b>
-              <span>花费 <b>{{money(o.cost)}}</b></span>
-              <span>本月结余 <b :class="{risk:position && position.balance<o.cost}">{{position?money(position.balance-o.cost):'—'}}</b></span>
-              <span>预留待付后预算 <b :class="{risk:o.left!=null&&o.left<0}">{{o.left==null?'—':money(o.left)}}</b></span>
-              <span>预算日均 <b>{{o.daily==null?'—':money(o.daily)}}</b></span>
-              <span v-if="outlook!==null">预计期末预算剩余 <b :class="{risk:outlook+cents(buy)<o.cost}">{{money(outlook+cents(buy)-o.cost)}}</b></span>
-            </article>
+          <small v-if="position">按本月已记收支扣除本月付款 {{money(purchase.monthCost)}}，再预留{{purchase.monthReserve?'攒钱款 '+money(purchase.monthReserve)+' 和':''}}额外储蓄 {{money(cents(save))}}。不含未来收入和其他待付。</small>
+          <p v-if="position && goals.length">储蓄目标本月合计需存 {{money(goals.reduce((s,g)=>s+g.amount,0))}}，按本月结余{{purchase.monthReserve?'扣除攒钱款后':''}}还差 {{money(Math.max(0,goals.reduce((s,g)=>s+g.amount,0)-position.afterPurchase+purchase.monthReserve))}}。仅供比较。</p>
+          <p v-if="liquid!=null">可用账户估算合计 {{money(liquid)}}，今日付款后 <b :class="{risk:liquid<purchase.todayCost}">{{money(liquid-purchase.todayCost)}}</b>。</p>
+          <p v-else>暂无可用账户余额估算，请核对付款账户。</p>
+          <p v-if="budget.configured && position && trialCap!=null" :class="{risk:position.afterBudget<0}">按账本预算计算，未预留其他待付时{{position.afterBudget<0?'超出':'剩余'}} {{money(Math.abs(position.afterBudget))}}。</p>
+          <template v-if="result">
+            <div class="results">
+              <span>原日均上限<b>{{ money(result.dailyBefore) }}</b></span>
+              <span>试算后日均<b>{{ money(result.dailyAfter) }}</b></span>
+              <span>预留待付后<b :class="{risk:result.after<0}">{{ money(result.after) }}</b></span>
+            </div>
+            <small v-if="outlook!=null">按目前消费速度，预计期末预算{{outlook<0?'超出':'剩余'}} {{money(Math.abs(outlook))}}。</small>
+            <small>已预留的支出请勿重复填写。</small>
+          </template>
+          <p v-else-if="limit.trim()" class="risk">临时预算须为正数，最多两位小数。</p>
+          <p v-else>未设预算，不判断是否超支。</p>
+          <details><summary>结余、账户和预算怎么算？</summary>
+            <p>结余按自然月计算。可用账户按正余额资产账户估算，排除负债、冻结及按名称识别的投资和应急资金，未预留待付款。</p>
+            <p v-if="result">本期截至 {{budget.cycleEnd}}。试算预算 {{ money(cap) }} − 预算内已花 {{ money(cents(budget.spent)) }} − 待付 {{ money(cents(budget.planned)) }} − 本期新增付款 {{ money(purchase.cycleCost) }}。</p>
+          </details>
+          <div class="row">
+            <PurchaseEntry v-if="mode==='full'" :price="purchase.total" @saved="afterSave"/>
+            <router-link v-if="mode==='save'" :to="goalLink">带入金额和日期建立攒钱目标 ↗</router-link>
+            <CoachActions v-else ref="purchaseAction" :budget="budget" :purchase="purchase" @saved="afterSave"/>
           </div>
-          <small v-if="outlook!==null">期末按本期消费速度估算，负数表示预计超预算。</small>
+          <small v-if="mode==='monthly'">保存后，每期到期时可在预算的待付计划中单独记账。</small>
         </section>
-        <p v-else>输入消费金额，即可对比原价、半价替代和本期不买三种方案。</p>
-
-        <div v-if="options.length" class="row">
-          <PurchaseEntry :price="options[0].cost" @saved="afterSave"/>
-          <button class="soft" @click="buy='';save='';receipt='已放弃本次购买，未修改账本。'">暂时放弃购买</button>
-        </div>
-        <CoachActions ref="purchaseAction"  v-if="options.length" :budget="budget" :price="options[0].cost" :half="options[1].cost" @saved="afterSave"/>
-        <router-link v-if="options.length" :to="{path:'/planner',query:{tab:'goals'},state:{coachPurchase:options[0].cost}}">暂不购买，建立攒钱目标 ↗</router-link>
-        </template>
+        <GoalImpact v-if="mode!=='save'" ref="goalImpact" :options="goalOptions"/>
+      </template>
       </template>
       <section v-if="summary && tab!==1" class="tile ask">
         <strong><Sparkles :size="18"/> 问问 AI</strong>
@@ -648,14 +666,14 @@ const portions=computed(()=>plan.value?[
           <span v-if="!recommended">可选操作</span>
           <template v-for="step in (recommended ? [recommended] : steps)" :key="step">
             <router-link v-if="step==='查看上月明细'" :to="{path:'/flow',query:{month:history.rows[2].month}}">查看上月明细 ↗</router-link>
-            <router-link v-else-if="step==='建立攒钱目标'" :to="{path:'/planner',query:{tab:'goals'},state:{coachPurchase:options[0].cost}}">带入金额建立目标 ↗</router-link>
+            <router-link v-else-if="step==='建立攒钱目标'" :to="goalLink">带入金额建立目标 ↗</router-link>
             <button v-else @click="takeStep(step)">{{ step }} →</button>
           </template>
         </div>
         <p v-if="error" class="risk">{{ error }}</p>
       </section>
       <div v-if="tab!==3" class="row">
-        <button class="soft" @click="planningAI?.reset();endTrial();draftBudget=income=floor=target=buy=save=limit=question='';reset()">清空试算</button>
+        <button class="soft" @click="planningAI?.reset();endTrial();resetPurchase();draftBudget=income=floor=target=limit=question='';reset()">清空试算</button>
       </div>
     </div>
   </section>
@@ -706,7 +724,7 @@ th{color:var(--color-text-secondary);font-size:clamp(13px,1.1vw,15px)}
 /* 管家内容随面板宽度排版，包括桌面侧栏 */
 .coach{--tint:var(--theme-primary,#6377da);--paper:var(--color-bg-card,#fff);--edge:var(--color-border,#dce2ef)}
 .mode-1{--tint:#239c85}.mode-2{--tint:#d58c34}.mode-3{--tint:#9671d9}
-.intro,.topic,.brief,.brief span,.gauge,.allocation-bar,.allocation-bar span,.choices span{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.intro,.topic,.brief,.brief span,.gauge,.allocation-bar,.allocation-bar span{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .intro{justify-content:space-between;margin:0 0 14px}
 .topic{font-size:clamp(17px,2.2cqi,22px);font-weight:700;letter-spacing:.02em}
 .topic svg{padding:9px;border-radius:14px;background:color-mix(in srgb,var(--tint) 13%,transparent);color:var(--tint);box-sizing:content-box}
@@ -720,7 +738,7 @@ th{color:var(--color-text-secondary);font-size:clamp(13px,1.1vw,15px)}
 .tile>strong,.tile .lead strong,.tile header strong,.advice>strong{color:var(--theme-primary-text,var(--accent))}
 .tile>.lead,.tile>.row:first-child{margin:0}
 .tile>.lead span{font-size:13px;color:var(--color-text-secondary)}
-.overview,.choices{display:grid;gap:12px}
+.overview{display:grid;gap:12px}
 .overview .tile,.inputs-card{background:linear-gradient(130deg,color-mix(in srgb,var(--tint) 6%,var(--paper)),var(--paper) 72%)}
 .overview .income-tile{--tint:#24a890}
 .results{background:none;gap:8px;padding:0;align-items:stretch;margin:12px 0}
@@ -745,15 +763,11 @@ summary{font-size:14px;color:var(--theme-primary-text,var(--accent))}
 .advice>strong,.tile>strong{margin-bottom:8px}
 .advice>p,.tile>p,.advice li{line-height:1.75;margin:8px 0}
 .advice li{padding:6px}
-.choices article{border:1px solid var(--edge);border-top:4px solid var(--tint);padding:12px;border-radius:12px;font-variant-numeric:tabular-nums;min-width:0}
-.choices article:nth-child(2){--tint:#7689dc}.choices article:nth-child(3){--tint:#29a88d}
-.choices span{font-size:14px;justify-content:space-between;padding:6px 0;gap:2px 8px}
-.choices span+span{border-top:1px dashed var(--edge)}
 .ask .row{margin:8px 0}.ask small{font-size:12px}
 button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media (hover:hover){button:hover{filter:brightness(.96)}}
 @media (prefers-reduced-motion:reduce){.track i{transition:none}}
-@container(min-width:860px){.overview{grid-template-columns:repeat(2,minmax(0,1fr))}.choices{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@container(min-width:860px){.overview{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @container(max-width:520px){
  .brief{width:100%;font-size:13px;gap:6px;padding:10px}
  .results span{padding:8px 4px;font-size:12px;text-align:center}
@@ -765,10 +779,6 @@ button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid
  .allocation-bar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));font-size:12px}
  .allocation-bar .track{grid-column:1/-1}.allocation-bar span{gap:4px}
  .brief span{font-size:12px}
- .choices article{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:10px}
- .choices article>b{grid-column:1/-1}
- .choices span{font-size:13px;display:block}.choices span b{display:block}
- .choices span:nth-child(3){border:0}
  .tile .lead,header{gap:4px}.tile .lead span,header span{font-size:12px}
  .tile strong,.advice>strong{font-size:16px}
  .history-table td{padding-inline:2px}
